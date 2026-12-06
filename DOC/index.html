@@ -129,6 +129,7 @@ function vTonight(){
     <p><label>Scale encounters to: <select id="tgt" aria-label="Target difficulty">${Object.entries(TGT).map(([k,v])=>`<option value="${k}"${(S.target||'mod')===k?' selected':''}>${v}</option>`).join('')}</select></label> <span class="muted">Uses the levels of the characters ticked as here.</span></p>
     <div class="row"><button id="roll">Roll this hex's table (3d6)</button><select id="pick" aria-label="Pick a row"><option value="">or pick a row…</option>${enc?Object.entries(enc.rows).map(([k,r])=>`<option value="${k}">${k} · ${esc(r.who)} ${esc(r.num)} · ${esc(r.mot)}</option>`).join(''):''}</select></div>
     <div id="res"></div></div>
+  <div class="card"><h2>Two factions clash</h2><div id="clash"></div></div>
   <div class="card"><h2>Tonight's pull list</h2><div id="pull"></div></div>`;
   $('#loc').onchange=e=>{S.loc=e.target.value;S.last=null;save();vTonight()};
   $('#addpc').onsubmit=e=>{e.preventDefault();S.party.push({name:$('#pcn').value.trim(),player:$('#pcp').value.trim(),lvl:+$('#pcl').value||1,on:true});save();vTonight()};
@@ -136,7 +137,7 @@ function vTonight(){
   $('#main').querySelectorAll('[data-lvl]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.lvl].lvl=+c.value||1;save();renderRes()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
-  renderRes(); renderPull();
+  renderRes(); renderPull(); renderClash();
 }
 function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
@@ -164,6 +165,72 @@ function renderPull(){ const el=$('#pull'); if(!el) return; const agg={}; S.pull
   const c=$('#clrpull'); if(c) c.onclick=()=>{if(confirm('Clear tonight\'s pull list?')){S.pull=[];save();renderPull()}};
 }
 
+// ---------- Faction clash ----------
+const FAC={ 'Night Axe':[['Night Axe Warrior',9],['Night Axe Edgesworn',3],['Night Axe Youth',3],['Night Axe Bonebinder',1]],
+  'Bloodsail':[['Salamander Warrior',6],['Combustarino',6],['Salamander Trickster',2],['Obsidian Bladeguard',2],['Obsidian Giant',1]],
+  'Emberdeep':[['Emberdeep Tunneller',10],['Emberdeep Sapper',4],['Emberdeep Snarehand',2],['Emberdeep Spine-rider',2],['Emberdeep Scaleguard',2],['Emberdeep Emberspeaker',1]],
+  'Nereid':[['Nereid',4],['Coralkin',6]] };
+const ALLFAC=['Night Axe','Bloodsail','Nereid','Emberdeep','Charter'];
+// relations between factions: -1 enemies, 0 neither, 1 allies. PROPOSAL until approved.
+const REL={'Night Axe|Bloodsail':-1,'Night Axe|Nereid':1,'Bloodsail|Nereid':-1,'Bloodsail|Emberdeep':-1,'Bloodsail|Charter':-1};
+const rel=(a,b)=>REL[a+'|'+b]??REL[b+'|'+a]??0;
+const WBKEY='trebaz.watchbook.v1', LAD=['Hostile','Wary','Neutral','Friendly','Accepted'];
+function wb(){try{return JSON.parse(localStorage.getItem(WBKEY))||{}}catch(e){return {}}}
+function standing(f){return Math.max(-2,Math.min(2,+((wb().standing||{})[f])||0))}
+function force(f,xpT){ const out={}, pool=FAC[f]; let xp=0, guard=0;
+  while(guard++<200){ const fit=pool.filter(([n,max])=>D.creatures[n]&&(out[n]||0)<max&&xp+D.creatures[n].xp<=xpT*1.1); if(!fit.length||xp>=xpT*0.9) break;
+    const [n]=fit[Math.floor(Math.random()*fit.length)]; out[n]=(out[n]||0)+1; xp+=D.creatures[n].xp; }
+  if(!Object.keys(out).length){const n=pool.filter(([n])=>D.creatures[n]).sort((a,b)=>D.creatures[a[0]].xp-D.creatures[b[0]].xp)[0][0];out[n]=1;xp=D.creatures[n].xp}
+  return {g:Object.entries(out).map(([name,n])=>({name,n})),xp}; }
+function newClash(a,b){ const pcs=present().length, bud=budget(), base=pcs?bud[2]:1600, tilt=0.7+Math.random()*0.6;
+  S.clash={a,b,loc:S.loc,fa:force(a,base*tilt),fb:force(b,base*(2-tilt)),seen:true,word:true,away:true,how:'talk',pick:null}; save(); renderClash(); }
+function judge(C,choice){ const {a,b}=C, sa=standing(a), sb=standing(b), d={}, notes=[]; let np=0; const add=(f,n,why)=>{d[f]=(d[f]||0)+n; notes.push(f+' '+(n>0?'+':'')+n+': '+why)};
+  const ripple=(helped,hurt)=>{ if(!C.word){notes.push('No one carries the story, so no other faction hears of it.');return}
+    ALLFAC.filter(f=>f!==helped&&f!==hurt).forEach(f=>{ if(rel(f,hurt)<0) add(f,1,'they wanted '+hurt+' hurt, and they hear who did it'); else if(rel(f,hurt)>0) add(f,-1,'allies of '+hurt+' hear who stood against them'); else if(rel(f,helped)>0) add(f,1,'allies of '+helped+' hear who stood with them'); }); };
+  if(choice==='watch'){ if(!C.seen) notes.push('Unseen: no Standing changes. The winner holds this ground until the party returns.');
+    else { [[a,sa],[b,sb]].forEach(([f,s])=>{ if(s>=1) add(f,-1,'they counted the party as friends and the party stood by'); else notes.push(f+' 0: the party owed them nothing'); }); np=1; } }
+  else if(choice==='helpA'||choice==='helpB'){ const H=choice==='helpA'?a:b, X=choice==='helpA'?b:a, sx=choice==='helpA'?sb:sa;
+    add(H,1,'the party bled beside them');
+    if(sx>=1){ add(X,-2,'betrayal: the party was counted a friend'); if(C.away) notes.push(X+' survivors got away: mark the party HUNTED by '+X+'.'); }
+    else add(X,-1,'the party took the field against them');
+    ripple(H,X); np=C.away||C.word?2:0; }
+  else if(choice==='stop'){ if(C.how==='talk'){ add(a,1,'they kept their people alive and know who to thank'); add(b,1,'they kept their people alive and know who to thank'); np=1;
+      const dc=(sa<=-2||sb<=-2)?19:(sa>=1&&sb>=1)?13:16; notes.push('Check: DC '+dc+' Charisma (Persuasion), or (Intimidation) at +2 DC. Advantage if the party offers something both sides want. On a failure the fight goes on and "let them fight, seen" applies.'); }
+    else if(C.how==='force'){ notes.push('Both 0: neither side thanks the party for being stronger.'); np=2; if(a==='Night Axe'||b==='Night Axe') notes.push('If visible magic did it in Night Axe sight, the Night Axe magic Mark rule still ticks.'); }
+    else { notes.push('Both 0 for now. If either side later learns it was a trick, that side -1.'); } }
+  Object.keys(d).forEach(f=>{ const cur=standing(f), cap=f===a||f===b?2:1; d[f]=Math.max(-cap,Math.min(cap,d[f])); d[f]=Math.max(-2,Math.min(2,cur+d[f]))-cur; if(!d[f]) delete d[f]; });
+  return {d,np,notes,hunt:(choice==='helpA'&&sb>=1&&C.away)?b:(choice==='helpB'&&sa>=1&&C.away)?a:null}; }
+function renderClash(){ const el=$('#clash'); if(!el) return; const C=S.clash, fs=Object.keys(FAC);
+  const sel=(id,v)=>`<select id="${id}" aria-label="Faction">${fs.map(f=>`<option${f===v?' selected':''}>${f}</option>`).join('')}</select>`;
+  let h=`<div class="row">${sel('ca',C?.a||'Night Axe')} against ${sel('cb',C?.b||'Bloodsail')} <button id="cgo">Set up the clash</button></div>`;
+  if(C){ const fmt=F=>F.g.map(g=>g.n+' × '+esc(g.name)).join(', '), pa=Math.round(100*C.fa.xp/(C.fa.xp+C.fb.xp));
+    const opt=(k,t)=>`<button class="${C.pick===k?'':'alt'}" data-ck="${k}">${t}</button>`, chk=(k,t)=>`<label><input type="checkbox" data-cf="${k}" ${C[k]?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> ${t}</label>`;
+    h+=`<p class="muted">At ${esc(C.loc)}. Sized to the party's High budget, so joining either side matters.</p>
+    <table><thead><tr><th>Side</th><th>Force</th><th>Party stands</th><th>Odds alone</th></tr></thead><tbody>
+    <tr><td><b>${esc(C.a)}</b></td><td>${fmt(C.fa)}</td><td>${LAD[standing(C.a)+2]}</td><td>${pa}%</td></tr>
+    <tr><td><b>${esc(C.b)}</b></td><td>${fmt(C.fb)}</td><td>${LAD[standing(C.b)+2]}</td><td>${100-pa}%</td></tr></tbody></table>
+    <h3>What the party does</h3><div class="row">${opt('watch','Let them fight')}${opt('helpA','Help '+esc(C.a))}${opt('helpB','Help '+esc(C.b))}${opt('stop','Stop the fight')}</div>`;
+    if(C.pick){ const J=judge(C,C.pick);
+      h+=`<div class="row" style="margin:.5em 0">`+(C.pick==='watch'?chk('seen','Either side saw the party watching'):C.pick==='stop'?`<label>How: <select id="chow"><option value="talk"${C.how==='talk'?' selected':''}>Talked them down</option><option value="force"${C.how==='force'?' selected':''}>Forced them apart</option><option value="trick"${C.how==='trick'?' selected':''}>Tricked them apart</option></select></label>`:chk('away','Survivors of the other side got away')+chk('word','Someone lives to tell it'))+`</div>
+      <table><thead><tr><th>Faction</th><th>Now</th><th>Change</th><th>After</th></tr></thead><tbody>${Object.keys(J.d).length?Object.entries(J.d).map(([f,n])=>`<tr><td>${esc(f)}</td><td>${LAD[standing(f)+2]}</td><td class="${n>0?'ok':'warn'}">${n>0?'+':''}${n}</td><td>${LAD[standing(f)+n+2]}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">No Standing changes.</td></tr>'}</tbody></table>
+      <p>Notoriety: ${J.np?'+'+J.np:'no change'}${J.hunt?' · <span class="warn">HUNTED by '+esc(J.hunt)+'</span>':''}</p>
+      <ul>${J.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>
+      ${C.pick==='watch'?`<p><button class="alt" id="cwin">Roll who wins</button> <span id="cwinr">${esc(C.result||'')}</span></p>`:''}
+      <div class="row"><button id="capply">Apply to the Island trackers</button><button class="alt" id="cpull">Add both sides to the pull list</button><button class="alt" id="cclear">Clear</button></div><p id="cmsg" class="muted" role="status"></p>`; } }
+  el.innerHTML=h;
+  $('#cgo').onclick=()=>{const a=$('#ca').value,b=$('#cb').value; if(a===b){alert('Pick two different factions.');return} newClash(a,b)};
+  if(!C) return;
+  el.querySelectorAll('[data-ck]').forEach(x=>x.onclick=()=>{C.pick=x.dataset.ck;save();renderClash()});
+  el.querySelectorAll('[data-cf]').forEach(x=>x.onchange=()=>{C[x.dataset.cf]=x.checked;save();renderClash()});
+  const how=$('#chow'); if(how) how.onchange=()=>{C.how=how.value;save();renderClash()};
+  const win=$('#cwin'); if(win) win.onclick=()=>{const aw=Math.random()<C.fa.xp/(C.fa.xp+C.fb.xp), w=aw?C.a:C.b, l=aw?C.b:C.a, left=25+5*Math.floor(Math.random()*11); C.result=w+' win. About '+left+'% of them are still standing; '+l+' break and run.'; save(); renderClash()};
+  const ap=$('#capply'); if(ap) ap.onclick=()=>{ const J=judge(C,C.pick), W=wb(); W.standing=W.standing||{}; W.hunted=W.hunted||{}; W.log=W.log||[];
+    Object.entries(J.d).forEach(([f,n])=>{W.standing[f]=Math.max(-2,Math.min(2,(+W.standing[f]||0)+n))}); W.np=(+W.np||0)+J.np; if(J.hunt) W.hunted[J.hunt]=1;
+    try{localStorage.setItem(WBKEY,JSON.stringify(W))}catch(e){} const fr=document.getElementById('fr-island'); if(fr) fr.remove();
+    S.clashLog=S.clashLog||[]; S.clashLog.push({at:new Date().toISOString(),loc:C.loc,a:C.a,b:C.b,pick:C.pick,how:C.how,d:J.d,np:J.np,hunt:J.hunt}); S.clash=null; save(); renderClash(); $('#clash').insertAdjacentHTML('beforeend','<p class="ok">Applied. The Island tab now shows the new Standing.</p>') };
+  const cp=$('#cpull'); if(cp) cp.onclick=()=>{ [C.fa,C.fb].forEach(F=>minis(F.g).forEach(g=>g.picks.forEach(p=>S.pull.push({for:g.name,name:p.name,set:p.set,no:p.no,use:p.use,q:p.q,standin:p.standin,loc:C.loc})))); save(); renderPull(); $('#cmsg').textContent='Added.' };
+  const cc=$('#cclear'); if(cc) cc.onclick=()=>{S.clash=null;save();renderClash()};
+}
 // ---------- Tomb ----------
 const SEAL=['Party does not know of it','Party knows where it is','Party holds it','Someone else holds it','Set in the door'];
 function vTomb(){ const T=D.tomb, st=S.tomb;
