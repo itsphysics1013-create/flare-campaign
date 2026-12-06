@@ -33,6 +33,13 @@ function checks(st){ const out=[], fmt=n=>(n>=0?'+':'')+n, cn=st.classes.map(x=>
   if(cn.some(c=>c==='cleric'||c==='paladin')) swap('religion','wis','3.4','Religion uses Wisdom for clerics and paladins');
   if(cn.some(c=>c==='druid'||c==='ranger')) swap('nature','wis','3.4','Nature uses Wisdom for druids and rangers');
   const ca=cn.map(c=>CAST[c]).filter(Boolean)[0]; if(ca) swap('arcana',ca,'3.5','Arcana uses the spellcasting ability');
+  // arithmetic the sheet should agree with itself on
+  for(const a of ['str','dex','con','int','wis','cha']){ const A=st.ab[a]; if(A.score!=null&&A.mod!=null&&A.mod!==Math.floor((A.score-10)/2)) out.push({k:'ab'+a,lvl:'fix',t:'Sheet error: '+a.toUpperCase()+' '+A.score+' should give a modifier of '+fmt(Math.floor((A.score-10)/2))+', not '+fmt(A.mod)+'.'}); if(A.score!=null&&(A.score<3||A.score>20)) out.push({k:'abr'+a,lvl:'check',t:'Check: '+a.toUpperCase()+' is '+A.score+', outside the usual 3 to 20.'}); }
+  const pbWant=2+Math.floor((st.level-1)/4); if(st.pb!==pbWant) out.push({k:'pb',lvl:'fix',t:'Sheet error: proficiency bonus at level '+st.level+' is '+fmt(pbWant)+', not '+fmt(st.pb)+'.'});
+  if(st.pp!=null&&st.skills.perception!=null&&st.pp!==10+st.skills.perception) out.push({k:'pp',lvl:'check',t:'Check: passive Perception is usually 10 plus Perception ('+(10+st.skills.perception)+'). The sheet says '+st.pp+'; a feat can explain a higher number.'});
+  if(!st.classes.length) out.push({k:'cls',lvl:'check',t:'Check: the class and level could not be read ("'+(st.classText||'blank')+'").'});
+  if(st.level>3) out.push({k:'lvl',lvl:'check',t:'Check: level '+st.level+'. Regalport runs at levels 1 to 3.'});
+  if(st.ac!=null&&(st.ac<8||st.ac>22)) out.push({k:'ac',lvl:'check',t:'Check: AC '+st.ac+' is unusual at this level.'});
   out.push({k:'att',lvl:'note',t:'Rule 2.7: attunement slots equal the proficiency bonus, so '+st.pb+'.'});
   if(st.shield) out.push({k:'shield',lvl:'note',t:'Rule 5.8: the shield counts twice against ranged weapon attacks'+(st.ac!=null?', so AC '+(st.ac+2)+' against those':'')+'.'});
   return out; }

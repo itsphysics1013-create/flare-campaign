@@ -17,13 +17,14 @@ main{padding:.8em;max-width:1100px;margin:0 auto}.box{max-width:26em;margin:10vh
 figure img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top;display:block;background:#ddd;cursor:zoom-in}figcaption{padding:.35em .5em;font-size:.9em}
 #full{position:fixed;inset:0;background:#000e;display:flex;align-items:center;justify-content:center;z-index:9;flex-direction:column}#full img{max-width:100%;max-height:88vh}#full p{color:#fff;margin:.4em}
 #ibar{background:#2b2118;color:#fff;padding:.45em .8em;cursor:pointer;position:sticky;top:3.2em;z-index:2}#ibar b{color:#ffd9a8}.ord{list-style:none;padding:0;max-width:30em}.ord li{padding:.55em .7em;border:1px solid var(--line);border-radius:8px;margin:.3em 0;background:var(--card);display:flex;justify-content:space-between}.ord li.cur{background:var(--red);color:#fff;font-weight:bold}.ord li.down{opacity:.4;text-decoration:line-through}
+#askbox{position:fixed;inset:0;background:#000c;z-index:20;display:flex;align-items:center;justify-content:center;padding:1em}#askbox>div{background:var(--card);border-radius:12px;padding:1.2em;max-width:26em;font-size:1.15em}#askb button{display:block;width:100%;margin:.4em 0}#toast{position:fixed;left:1em;right:1em;bottom:1em;background:#2b2118;color:#fff;padding:.8em 1em;border-radius:10px;z-index:15}header{flex-wrap:wrap}.eff{font-size:.8em;opacity:.85}
 .msg{color:var(--warn);min-height:1.4em}.muted{color:#6b5d4a;font-size:.92em}
 label.f{display:block;margin:.4em 0}label.f input{width:100%}.chk{list-style:none;padding:0}.chk li{padding:.4em .6em;border-left:4px solid var(--line);margin:.3em 0;background:var(--card)}.chk li.fix{border-color:var(--warn)}.chk li.ok{border-color:#2f6b3a}.chk li.check{border-color:#b7791f}
 </style><script src="../sheet.js"></script></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
-<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
-<div id="full" hidden><img alt=""><p></p></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="spells">Spells</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
+<div id="askbox" hidden role="dialog" aria-modal="true" aria-labelledby="askt"><div><p id="askt"></p><div id="askb"></div></div></div><div id="toast" hidden role="status"></div><div id="full" hidden><img alt=""><p></p></div>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -54,6 +55,11 @@ async function openMsg(b64s){ const buf=b64d(b64s), key=await crypto.subtle.impo
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)))); }
 async function handle(m,live){
   if(m.t==='init'){ const was=!!INIT; INIT=m.off?null:m; drawBar(); if(VIEW==='init'||(live&&!was&&INIT)) initView(); if(!INIT&&VIEW==='init') home(); }
+  else if(m.t==='ask'&&live){ const mine=(LS.get('flare.pl.sheet',null)||{}).st?.name||''; $('#askt').textContent=m.text; const can=!mine||mine.toLowerCase()===String(m.to||'').toLowerCase();
+    $('#askb').innerHTML=can?m.opts.map(o=>`<button data-ans="${esc(o)}">${esc(o)}</button>`).join(''):'<button class="alt" data-ans="">Close</button>'; $('#askbox').hidden=false;
+    $('#askb').querySelectorAll('button').forEach(b=>b.onclick=async()=>{ $('#askbox').hidden=true; if(b.dataset.ans){ try{await sendUp({t:'ans',id:m.id,v:b.dataset.ans,by:mine})}catch(e){ toast('Could not reach the DM. Tell them your answer.') } } }); }
+  else if(m.t==='ans'&&live){ $('#askbox').hidden=true }
+  else if(m.t==='note'&&live){ toast(m.text) }
   else if(m.t==='cre'){ const got=LS.get('flare.pl.sight',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'cr/'+m.c+'.json'); got.push({c:m.c,imgs:j.imgs}); LS.set('flare.pl.sight',got)}catch(e){return} } if(live) sightings('New sighting.'); }
   else if(m.t==='npc'){ const got=LS.get('flare.pl.people',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'np/'+m.c+'.json'); got.push({c:m.c,name:j.name,imgs:j.imgs}); LS.set('flare.pl.people',got)}catch(e){return} } if(live) people('Someone new.'); }
   else if(m.t==='hex'){ if(!HEXKEYS[m.h]){ try{const kf=await (await fetch('h/'+m.h+'/k.json')).json(); HEXKEYS[m.h]=await unwrap(m.w,kf); LS.set('flare.pl.hex',HEXKEYS)}catch(e){return} } if(live) hex(m.h); else if(VIEW==='home') home(); } }
@@ -61,9 +67,10 @@ function relayBase(){ return localStorage.getItem('flare.relay')||INDEX.relay.ba
 async function listen(){ if(!INDEX.relay) return; const url=relayBase()+'/'+INDEX.relay.topic;
   try{ const r=await fetch(url+'/json?poll=1&since=10h'); if(r.ok){ const lines=(await r.text()).split('\n').filter(Boolean); for(const l of lines){ try{const j=JSON.parse(l); if(j.event==='message') await handle(await openMsg(j.message),false)}catch(e){} } } }catch(e){}
   const es=new EventSource(url+'/sse'); es.onmessage=async ev=>{ try{const j=JSON.parse(ev.data); if(j.event&&j.event!=='message') return; await handle(await openMsg(j.message),true)}catch(e){} }; }
+let toastT=null; function toast(t){ const el=$('#toast'); el.textContent=t; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>el.hidden=true,7000) }
 function drawBar(){ const b=$('#ibar'); if(!INIT){b.hidden=true;return} const cur=INIT.o[INIT.c]; b.hidden=false; b.innerHTML='Round '+INIT.r+' · Now: <b>'+esc(cur?cur[0]:'')+'</b>'+(INIT.o.length>1?' · Next: '+esc(INIT.o[(INIT.c+1)%INIT.o.length][0]):''); }
 function initView(){ VIEW='init'; clearUrls(); if(!INIT){home();return} $('#title').textContent='Initiative · Round '+INIT.r;
-  $('#main').innerHTML='<ol class="ord">'+INIT.o.map((x,i)=>`<li class="${i===INIT.c?'cur':''} ${x[2]===2?'down':''}"><span>${esc(x[0])}</span><span>${x[3]!=null?x[3]+' / '+x[4]+' HP'+(x[2]===2?' · Down':x[2]===1?' · Bloodied':''):(x[2]===2?'Down':x[2]===1?'Bloodied':'')}</span></li>`).join('')+'</ol>'; }
+  $('#main').innerHTML='<ol class="ord">'+INIT.o.map((x,i)=>`<li class="${i===INIT.c?'cur':''} ${x[2]===2?'down':''}"><span>${esc(x[0])}${x[5]&&x[5].length?`<br><span class="eff">${esc(x[5].join(' · '))}</span>`:''}</span><span>${x[3]!=null?x[3]+' / '+x[4]+' HP'+(x[2]===2?' · Down':x[2]===1?' · Bloodied':''):(x[2]===2?'Down':x[2]===1?'Bloodied':'')}</span></li>`).join('')+'</ol>'; }
 document.addEventListener('click',e=>{ if(e.target.closest('#ibar')) initView() });
 $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textContent='Opening…';
   try{const kf=await (await fetch('key.json',{cache:'no-store'})).json(); let pk; try{pk=await unwrap($('#pw').value,kf)}catch(err){$('#msg').textContent='That passcode did not work.';return}
@@ -119,6 +126,15 @@ async function sheetView(msg){ VIEW='sheet'; clearUrls(); $('#title').textConten
       for(let i=0;i<n;i++){ $('#sm3').textContent='Sending part '+(i+1)+' of '+n+'…'; await sendUp({t:'sheet',id,i,n,d:data.slice(i*size,(i+1)*size)}) }
       M.sent=Date.now(); LS.set('flare.pl.sheet',M); $('#sm3').textContent='Sent to the DM.' }catch(err){ $('#sm3').textContent='Could not reach the DM. Check the connection and try again.' } }; }
 $('#mysheet').onclick=()=>sheetView();
+// ---------- spells ----------
+let SPELLS=null;
+async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent='Spells'; $('#main').innerHTML='<p class="muted">Loading…</p>';
+  if(!SPELLS){ try{SPELLS=await getJson('',PK,'spells.json')}catch(e){ $('#main').innerHTML='<p class="msg">The spell list could not be loaded.</p>'; return } }
+  const M=LS.get('flare.pl.sheet',null), txt=M?Object.values(M.fields).join(' | ').toLowerCase():'', mine=M?SPELLS.spells.filter(s=>txt.includes(s.n.toLowerCase())):[];
+  const card=s=>`<details style="background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.5em .7em;margin:.4em 0"><summary><b>${esc(s.n)}</b> <span class="muted">${s.l?'Level '+s.l:'Cantrip'} ${esc(s.sch)}${s.conc?' · concentration':''}${s.ct==='Reaction'?' · reaction':''}</span></summary><p class="muted">${esc(s.ct)}${s.rc?' ('+esc(s.rc)+')':''} · Range ${esc(s.rng)} · ${esc(s.comp)} · ${esc(s.dur)}</p><p style="white-space:pre-wrap">${esc(s.desc)}</p>${s.hi?`<p style="white-space:pre-wrap"><b>Higher level.</b> ${esc(s.hi)}</p>`:''}</details>`;
+  const draw=q=>{ const list=SPELLS.spells.filter(s=>!q||s.n.toLowerCase().includes(q)).slice(0,50); $('#spl').innerHTML=(!q&&mine.length?'<h2>On my sheet</h2>'+mine.map(card).join('')+'<h2>All spells</h2>':'')+(list.map(card).join('')||'<p class="muted">No spell by that name in the list.</p>') };
+  $('#main').innerHTML=`<input id="spq" placeholder="Search ${SPELLS.spells.length} spells" aria-label="Search spells" style="width:100%;max-width:30em"><div id="spl"></div><p class="muted">${esc(SPELLS.note)}</p>`; $('#spq').oninput=e=>draw(e.target.value.trim().toLowerCase()); draw(''); }
+$('#spells').onclick=()=>spellsView();
 $('#home').onclick=home; $('#plates').onclick=plates;
 $('#mw').onclick=()=>{ $('#main').innerHTML=`<div class="box"><h2>Master word</h2><p class="muted">Opens every hex on this device.</p><form id="mf"><input id="m" aria-label="Master word" style="width:100%" autocapitalize="off" autocomplete="off"><p id="mm" class="msg" role="alert"></p><button>Unlock all</button></form></div>`;
   $('#mf').onsubmit=async e=>{e.preventDefault();$('#mm').textContent='Checking…';try{const all=await unwrap($('#m').value.trim().toLowerCase().replace(/\s+/g,'-'),await (await fetch('master.json')).json());Object.assign(HEXKEYS,all);LS.set('flare.pl.hex',HEXKEYS);home()}catch(err){$('#mm').textContent='That word did not work.'}}; };
