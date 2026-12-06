@@ -65,7 +65,7 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textCon
 (async()=>{const k=store.get('flare.dm.keys',null)||JSON.parse(sessionStorage.getItem('flare.dm.keys')||'null');
   if(k){try{$('#msg').textContent='Opening…';await openBook(k)}catch(e){$('#msg').textContent=e.message||String(e)}}})();
 
-const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['tomb','Tomb'],['players','Players'],['night','Night file']];
+const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
 const FRAMES={island:'app/island/index.html',regalport:'app/regalport/index.html',planner:'app/planner/index.html',figures:'app/figures/index.html'};
 function buildNav(){ $('#nav').innerHTML=TABS.map(([id,t])=>`<button data-t="${id}">${t}</button>`).join('');
   $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)}); }
@@ -75,7 +75,7 @@ function show(id){
   if(FRAMES[id]){ $('#main').hidden=true; let f=document.getElementById('fr-'+id);
     if(!f){f=document.createElement('iframe');f.id='fr-'+id;f.className='frame';f.title=id;f.src=FRAMES[id];document.body.appendChild(f)}
     f.style.top=$('#nav').getBoundingClientRect().height+'px'; f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'; f.hidden=false; return; }
-  $('#main').hidden=false; ({tonight:vTonight,tomb:vTomb,players:vPlayers,night:vNight}[id])();
+  $('#main').hidden=false; ({tonight:vTonight,npcs:vNpcs,tomb:vTomb,players:vPlayers,night:vNight}[id])();
 }
 addEventListener('resize',()=>document.querySelectorAll('iframe.frame').forEach(f=>{f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'}));
 
@@ -242,6 +242,12 @@ function vTomb(){ const T=D.tomb, st=S.tomb;
   <div class="card"><h2>Events that must happen</h2><table><thead><tr><th>Done</th><th>Event</th><th>If the party walks past it</th></tr></thead><tbody>${T.events.map(([id,t,fb])=>`<tr><td><input type="checkbox" data-ev="${id}" ${st[id]?'checked':''} aria-label="Done" style="min-height:0;width:1.3em;height:1.3em"></td><td>${esc(t)}</td><td class="muted">${esc(fb)}</td></tr>`).join('')}</tbody></table></div>`;
   $('#main').querySelectorAll('[data-st]').forEach(s=>s.onchange=()=>{S.tomb[s.dataset.st]=+s.value;save();vTomb()});
   $('#main').querySelectorAll('[data-ev]').forEach(c=>c.onchange=()=>{S.tomb[c.dataset.ev]=c.checked;save()});
+}
+// ---------- NPCs ----------
+function vNpcs(){ S.known=S.known||{}; const groups={}; D.npcs.forEach(n=>(groups[n.where]=groups[n.where]||[]).push(n));
+  $('#main').innerHTML=`<div class="card"><h2>NPCs</h2><p>When the party meets someone, give the players that person's code. They type it under People on the player site and get the name and picture, nothing else. Tick "Known" to keep track.</p></div>`+
+  Object.entries(groups).map(([w,list])=>`<div class="card"><h2>${esc(w)}</h2><table><thead><tr><th>Picture</th><th>Name</th><th>Code</th><th>Known</th></tr></thead><tbody>${list.map(n=>`<tr><td>${n.imgs.map(i=>`<img src="${esc(i)}" alt="${esc(n.name)}" loading="lazy" style="height:90px;border-radius:6px;margin-right:4px">`).join('')||'<span class="muted">no picture yet</span>'}</td><td><b>${esc(n.name)}</b><br><span class="muted">${esc(n.role)}</span></td><td><b>${esc(n.code)}</b></td><td><input type="checkbox" data-kn="${esc(n.name)}" ${S.known[n.name]?'checked':''} aria-label="Known to players" style="min-height:0;width:1.3em;height:1.3em"></td></tr>`).join('')}</tbody></table></div>`).join('');
+  $('#main').querySelectorAll('[data-kn]').forEach(c=>c.onchange=()=>{S.known[c.dataset.kn]=c.checked;save()});
 }
 // ---------- Players ----------
 function vPlayers(){ $('#main').innerHTML=`<div class="card"><h2>Player site</h2><p>Address: <a href="../players/">${esc(new URL('../players/',location.href).href)}</a></p>

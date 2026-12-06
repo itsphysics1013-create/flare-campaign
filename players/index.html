@@ -20,7 +20,7 @@ figure img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background
 </style></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
-<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><main id="main"></main></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><main id="main"></main></div>
 <div id="full" hidden><img alt=""><p></p></div>
 <script>
 'use strict';
@@ -69,6 +69,12 @@ async function sightings(msg){ clearUrls(); $('#title').textContent='Sightings';
   $('#sf').onsubmit=async e=>{e.preventDefault();const code=$('#sc').value.trim().toLowerCase().replace(/\s+/g,'-');if(!code)return;if(got.some(g=>g.c===code))return sightings('Already shown.');
     try{const j=await getJson('',PK,'cr/'+code+'.json');got.push({c:code,imgs:j.imgs});LS.set('flare.pl.sight',got);sightings()}catch(err){$('#sm').textContent='That code did not match anything.'}}; }
 $('#sight').onclick=()=>sightings();
+async function people(msg){ clearUrls(); $('#title').textContent='People we know'; const got=LS.get('flare.pl.people',[]);
+  $('#main').innerHTML=`<form id="pf" style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center;margin:.5em 0"><input id="pc" aria-label="Person code" placeholder="Person code" autocapitalize="off" autocomplete="off"><button>Add</button><span id="pm" class="msg" role="alert">${esc(msg||'')}</span></form>`+(got.length?'<div class="pics">'+got.map(g=>g.imgs.length?g.imgs.map(f=>`<figure><img data-f="${esc(f)}" data-cap="${esc(g.name)}" alt="${esc(g.name)}"><figcaption><b>${esc(g.name)}</b></figcaption></figure>`).join(''):`<figure><figcaption><b>${esc(g.name)}</b><br><span class="muted">No picture</span></figcaption></figure>`).join('')+'</div>':'<p class="muted">Nobody yet. Enter a code when you meet someone.</p>');
+  lazy('',PK);
+  $('#pf').onsubmit=async e=>{e.preventDefault();const code=$('#pc').value.trim().toLowerCase().replace(/\s+/g,'-');if(!code)return;if(got.some(g=>g.c===code))return people('Already added.');
+    try{const j=await getJson('',PK,'np/'+code+'.json');got.push({c:code,name:j.name,imgs:j.imgs});LS.set('flare.pl.people',got);people()}catch(err){$('#pm').textContent='That code did not match anyone.'}}; }
+$('#people').onclick=()=>people();
 $('#home').onclick=home; $('#plates').onclick=plates;
 $('#mw').onclick=()=>{ $('#main').innerHTML=`<div class="box"><h2>Master word</h2><p class="muted">Opens every hex on this device.</p><form id="mf"><input id="m" aria-label="Master word" style="width:100%" autocapitalize="off" autocomplete="off"><p id="mm" class="msg" role="alert"></p><button>Unlock all</button></form></div>`;
   $('#mf').onsubmit=async e=>{e.preventDefault();$('#mm').textContent='Checking…';try{const all=await unwrap($('#m').value.trim().toLowerCase().replace(/\s+/g,'-'),await (await fetch('master.json')).json());Object.assign(HEXKEYS,all);LS.set('flare.pl.hex',HEXKEYS);home()}catch(err){$('#mm').textContent='That word did not work.'}}; };
