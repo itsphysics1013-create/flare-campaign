@@ -16,11 +16,12 @@ main{padding:.8em;max-width:1100px;margin:0 auto}.box{max-width:26em;margin:10vh
 .pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.7em}figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 figure img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top;display:block;background:#ddd;cursor:zoom-in}figcaption{padding:.35em .5em;font-size:.9em}
 #full{position:fixed;inset:0;background:#000e;display:flex;align-items:center;justify-content:center;z-index:9;flex-direction:column}#full img{max-width:100%;max-height:88vh}#full p{color:#fff;margin:.4em}
+#ibar{background:#2b2118;color:#fff;padding:.45em .8em;cursor:pointer;position:sticky;top:3.2em;z-index:2}#ibar b{color:#ffd9a8}.ord{list-style:none;padding:0;max-width:30em}.ord li{padding:.55em .7em;border:1px solid var(--line);border-radius:8px;margin:.3em 0;background:var(--card);display:flex;justify-content:space-between}.ord li.cur{background:var(--red);color:#fff;font-weight:bold}.ord li.down{opacity:.4;text-decoration:line-through}
 .msg{color:var(--warn);min-height:1.4em}.muted{color:#6b5d4a;font-size:.92em}
 </style></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
-<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><main id="main"></main></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
 <div id="full" hidden><img alt=""><p></p></div>
 <script>
 'use strict';
@@ -45,31 +46,48 @@ function lazy(root,keys){ const io=new IntersectionObserver(es=>es.forEach(async
     try{const b=await getBlob(root,keys,im.dataset.f); const u=URL.createObjectURL(new Blob([b],{type:/\.png$/i.test(im.dataset.f)?'image/png':'image/jpeg'})); urls.push(u); im.src=u}catch(err){im.alt='Could not load this picture.'} }),{rootMargin:'300px'});
   document.querySelectorAll('img[data-f]').forEach(i=>io.observe(i)); }
 function clearUrls(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
-async function start(pk){ PK=pk; INDEX=await getJson('',PK,'index.json'); Object.assign(HEXKEYS,INDEX.open); $('#lock').hidden=true; $('#app').hidden=false; home(); }
+async function start(pk){ PK=pk; INDEX=await getJson('',PK,'index.json'); Object.assign(HEXKEYS,INDEX.open); $('#lock').hidden=true; $('#app').hidden=false; home(); listen(); }
+// ---------- live updates from the DM ----------
+let INIT=null, VIEW='home';
+async function openMsg(b64s){ const buf=b64d(b64s), key=await crypto.subtle.importKey('raw',b64d(INDEX.relay.k),'AES-GCM',false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)))); }
+async function handle(m,live){
+  if(m.t==='init'){ const was=!!INIT; INIT=m.off?null:m; drawBar(); if(VIEW==='init'||(live&&!was&&INIT)) initView(); if(!INIT&&VIEW==='init') home(); }
+  else if(m.t==='cre'){ const got=LS.get('flare.pl.sight',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'cr/'+m.c+'.json'); got.push({c:m.c,imgs:j.imgs}); LS.set('flare.pl.sight',got)}catch(e){return} } if(live) sightings('New sighting.'); }
+  else if(m.t==='npc'){ const got=LS.get('flare.pl.people',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'np/'+m.c+'.json'); got.push({c:m.c,name:j.name,imgs:j.imgs}); LS.set('flare.pl.people',got)}catch(e){return} } if(live) people('Someone new.'); }
+  else if(m.t==='hex'){ if(!HEXKEYS[m.h]){ try{const kf=await (await fetch('h/'+m.h+'/k.json')).json(); HEXKEYS[m.h]=await unwrap(m.w,kf); LS.set('flare.pl.hex',HEXKEYS)}catch(e){return} } if(live) hex(m.h); else if(VIEW==='home') home(); } }
+function relayBase(){ return localStorage.getItem('flare.relay')||INDEX.relay.base }
+async function listen(){ if(!INDEX.relay) return; const url=relayBase()+'/'+INDEX.relay.topic;
+  try{ const r=await fetch(url+'/json?poll=1&since=10h'); if(r.ok){ const lines=(await r.text()).split('\n').filter(Boolean); for(const l of lines){ try{const j=JSON.parse(l); if(j.event==='message') await handle(await openMsg(j.message),false)}catch(e){} } } }catch(e){}
+  const es=new EventSource(url+'/sse'); es.onmessage=async ev=>{ try{const j=JSON.parse(ev.data); if(j.event&&j.event!=='message') return; await handle(await openMsg(j.message),true)}catch(e){} }; }
+function drawBar(){ const b=$('#ibar'); if(!INIT){b.hidden=true;return} const cur=INIT.o[INIT.c]; b.hidden=false; b.innerHTML='Round '+INIT.r+' · Now: <b>'+esc(cur?cur[0]:'')+'</b>'+(INIT.o.length>1?' · Next: '+esc(INIT.o[(INIT.c+1)%INIT.o.length][0]):''); }
+function initView(){ VIEW='init'; clearUrls(); if(!INIT){home();return} $('#title').textContent='Initiative · Round '+INIT.r;
+  $('#main').innerHTML='<ol class="ord">'+INIT.o.map((x,i)=>`<li class="${i===INIT.c?'cur':''} ${x[2]===2?'down':''}"><span>${esc(x[0])}</span><span>${x[3]!=null?x[3]+' / '+x[4]+' HP'+(x[2]===2?' · Down':x[2]===1?' · Bloodied':''):(x[2]===2?'Down':x[2]===1?'Bloodied':'')}</span></li>`).join('')+'</ol>'; }
+document.addEventListener('click',e=>{ if(e.target.closest('#ibar')) initView() });
 $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textContent='Opening…';
   try{const kf=await (await fetch('key.json',{cache:'no-store'})).json(); let pk; try{pk=await unwrap($('#pw').value,kf)}catch(err){$('#msg').textContent='That passcode did not work.';return}
     LS.set('flare.pl.key',pk); await start(pk)}catch(err){$('#msg').textContent=err.message||String(err)}});
 (async()=>{const k=LS.get('flare.pl.key',null); if(k){try{await start(k)}catch(e){$('#msg').textContent='Enter the passcode again.'}}})();
-function home(){ clearUrls(); $('#title').textContent='The Flare'; try{localStorage.removeItem('flare.pl.names')}catch(e){}
+function home(){ VIEW='home'; clearUrls(); $('#title').textContent='The Flare'; try{localStorage.removeItem('flare.pl.names')}catch(e){}
   $('#main').innerHTML='<p class="muted">Tap a hex. Grey hexes need the word you are given when the company reaches them.</p><div class="grid">'+INDEX.hexes.map(h=>`<button class="hex ${HEXKEYS[h]?'open':''}" data-h="${h}" aria-label="Hex ${h}${HEXKEYS[h]?'':' (locked)'}">${h}</button>`).join('')+'</div>';
   $('#main').querySelectorAll('.hex').forEach(b=>b.onclick=()=>HEXKEYS[b.dataset.h]?hex(b.dataset.h):ask(b.dataset.h)); }
-function ask(h){ $('#main').innerHTML=`<div class="box"><h2>Hex ${h}</h2><p class="muted">This hex is unexplored. Enter its word.</p><form id="wf"><input id="w" aria-label="Unlock word" style="width:100%" autocapitalize="off" autocomplete="off"><p id="wm" class="msg" role="alert"></p><button>Unlock</button> <button type="button" class="alt" id="back">Back</button></form></div>`;
+function ask(h){ VIEW='ask'; $('#main').innerHTML=`<div class="box"><h2>Hex ${h}</h2><p class="muted">This hex is unexplored. Enter its word.</p><form id="wf"><input id="w" aria-label="Unlock word" style="width:100%" autocapitalize="off" autocomplete="off"><p id="wm" class="msg" role="alert"></p><button>Unlock</button> <button type="button" class="alt" id="back">Back</button></form></div>`;
   $('#back').onclick=home; $('#w').focus();
   $('#wf').onsubmit=async e=>{e.preventDefault();$('#wm').textContent='Checking…';try{const kf=await (await fetch('h/'+h+'/k.json')).json();const k=await unwrap($('#w').value.trim().toLowerCase().replace(/\s+/g,'-'),kf);HEXKEYS[h]=k;LS.set('flare.pl.hex',HEXKEYS);hex(h)}catch(err){$('#wm').textContent='That word did not open hex '+h+'.'}}; }
-async function hex(h){ clearUrls(); const root='h/'+h+'/', keys=HEXKEYS[h]; let m; try{m=await getJson(root,keys,'m.json')}catch(e){delete HEXKEYS[h];LS.set('flare.pl.hex',HEXKEYS);return home()}
+async function hex(h){ VIEW='hex'; clearUrls(); const root='h/'+h+'/', keys=HEXKEYS[h]; let m; try{m=await getJson(root,keys,'m.json')}catch(e){delete HEXKEYS[h];LS.set('flare.pl.hex',HEXKEYS);return home()}
   $('#title').textContent='Hex '+h;
   const fig=(f,cap)=>`<figure><img data-f="${esc(f)}" data-cap="${esc(cap)}" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`;
   $('#main').innerHTML=m.subs.map(s=>`<h2>${esc(s.id)}</h2>`+(s.imgs.length?`<div class="pics">${s.imgs.map(f=>fig(f,s.id)).join('')}</div>`:'<p class="muted">No pictures here yet.</p>')).join('')
     +`<h2>Spyglass from hex ${h}</h2>`+(m.spy.length?`<div class="pics">${m.spy.map(s=>fig(s.f,'Seen from '+h+', looking at '+s.to)).join('')}</div>`:'<p class="muted">No spyglass views from this hex.</p>');
   lazy(root,keys); }
-async function plates(){ clearUrls(); $('#title').textContent='The two alphabets'; $('#main').innerHTML='<div class="pics">'+INDEX.plates.map(p=>`<figure><img data-f="${esc(p.f)}" data-cap="${esc(p.cap)}" alt="${esc(p.cap)}"><figcaption>${esc(p.cap)}</figcaption></figure>`).join('')+'</div>'; lazy('',PK); }
-async function sightings(msg){ clearUrls(); $('#title').textContent='Sightings'; const got=LS.get('flare.pl.sight',[]);
+async function plates(){ VIEW='plates'; clearUrls(); $('#title').textContent='The two alphabets'; $('#main').innerHTML='<div class="pics">'+INDEX.plates.map(p=>`<figure><img data-f="${esc(p.f)}" data-cap="${esc(p.cap)}" alt="${esc(p.cap)}"><figcaption>${esc(p.cap)}</figcaption></figure>`).join('')+'</div>'; lazy('',PK); }
+async function sightings(msg){ VIEW='sight'; clearUrls(); $('#title').textContent='Sightings'; const got=LS.get('flare.pl.sight',[]);
   $('#main').innerHTML=`<form id="sf" style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center;margin:.5em 0"><input id="sc" aria-label="Sighting code" placeholder="Sighting code" autocapitalize="off" autocomplete="off"><button>Show</button><span id="sm" class="msg" role="alert">${esc(msg||'')}</span></form>`+(got.length?'<div class="pics">'+got.map((g,i)=>g.imgs.map(f=>`<figure><img data-f="${esc(f)}" data-cap="Sighting ${i+1}" alt="Sighting ${i+1}"><figcaption>Sighting ${i+1}</figcaption></figure>`).join('')).join('')+'</div>':'<p class="muted">Nothing sighted yet. Enter a code when you are given one.</p>');
   lazy('',PK);
   $('#sf').onsubmit=async e=>{e.preventDefault();const code=$('#sc').value.trim().toLowerCase().replace(/\s+/g,'-');if(!code)return;if(got.some(g=>g.c===code))return sightings('Already shown.');
     try{const j=await getJson('',PK,'cr/'+code+'.json');got.push({c:code,imgs:j.imgs});LS.set('flare.pl.sight',got);sightings()}catch(err){$('#sm').textContent='That code did not match anything.'}}; }
 $('#sight').onclick=()=>sightings();
-async function people(msg){ clearUrls(); $('#title').textContent='People we know'; const got=LS.get('flare.pl.people',[]);
+async function people(msg){ VIEW='people'; clearUrls(); $('#title').textContent='People we know'; const got=LS.get('flare.pl.people',[]);
   $('#main').innerHTML=`<form id="pf" style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center;margin:.5em 0"><input id="pc" aria-label="Person code" placeholder="Person code" autocapitalize="off" autocomplete="off"><button>Add</button><span id="pm" class="msg" role="alert">${esc(msg||'')}</span></form>`+(got.length?'<div class="pics">'+got.map(g=>g.imgs.length?g.imgs.map(f=>`<figure><img data-f="${esc(f)}" data-cap="${esc(g.name)}" alt="${esc(g.name)}"><figcaption><b>${esc(g.name)}</b></figcaption></figure>`).join(''):`<figure><figcaption><b>${esc(g.name)}</b><br><span class="muted">No picture</span></figcaption></figure>`).join('')+'</div>':'<p class="muted">Nobody yet. Enter a code when you meet someone.</p>');
   lazy('',PK);
   $('#pf').onsubmit=async e=>{e.preventDefault();const code=$('#pc').value.trim().toLowerCase().replace(/\s+/g,'-');if(!code)return;if(got.some(g=>g.c===code))return people('Already added.');

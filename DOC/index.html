@@ -65,7 +65,7 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textCon
 (async()=>{const k=store.get('flare.dm.keys',null)||JSON.parse(sessionStorage.getItem('flare.dm.keys')||'null');
   if(k){try{$('#msg').textContent='Opening…';await openBook(k)}catch(e){$('#msg').textContent=e.message||String(e)}}})();
 
-const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
+const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['init','Initiative'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
 const FRAMES={island:'app/island/index.html',regalport:'app/regalport/index.html',planner:'app/planner/index.html',figures:'app/figures/index.html'};
 function buildNav(){ $('#nav').innerHTML=TABS.map(([id,t])=>`<button data-t="${id}">${t}</button>`).join('');
   $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)}); }
@@ -75,7 +75,7 @@ function show(id){
   if(FRAMES[id]){ $('#main').hidden=true; let f=document.getElementById('fr-'+id);
     if(!f){f=document.createElement('iframe');f.id='fr-'+id;f.className='frame';f.title=id;f.src=FRAMES[id];document.body.appendChild(f)}
     f.style.top=$('#nav').getBoundingClientRect().height+'px'; f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'; f.hidden=false; return; }
-  $('#main').hidden=false; ({tonight:vTonight,npcs:vNpcs,tomb:vTomb,players:vPlayers,night:vNight}[id])();
+  $('#main').hidden=false; ({tonight:vTonight,init:vInit,npcs:vNpcs,tomb:vTomb,players:vPlayers,night:vNight}[id])();
 }
 addEventListener('resize',()=>document.querySelectorAll('iframe.frame').forEach(f=>{f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'}));
 
@@ -121,9 +121,9 @@ function minis(groups){ return groups.map(g=>{ let need=g.n; const picks=[]; for
 function subName(id){for(const h of D.hexes){const s=h.subs.find(s=>s.id===id);if(s)return s.name}return id}
 function vTonight(){
   const hex=S.loc.slice(0,5), enc=D.enc[hex], opts=D.hexes.map(h=>`<optgroup label="${esc(h.id+' · '+h.name)}">`+h.subs.map(s=>`<option value="${s.id}"${s.id===S.loc?' selected':''}>${esc(s.id+' · '+s.name)}</option>`).join('')+'</optgroup>').join('');
-  $('#main').innerHTML=`<div class="card"><h2>Party</h2><table><thead><tr><th>Here</th><th>Character</th><th>Player</th><th>Level</th><th></th></tr></thead><tbody>${
-    S.party.map((p,i)=>`<tr><td><input type="checkbox" data-on="${i}" ${p.on!==false?'checked':''} aria-label="Present" style="min-height:0;width:1.3em;height:1.3em"></td><td>${esc(p.name)}</td><td>${esc(p.player)}</td><td><input type="number" min="1" max="20" value="${+p.lvl||1}" data-lvl="${i}" style="width:4.5em" aria-label="Level"></td><td><button class="alt small" data-del="${i}">Remove</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">No characters yet. Add the party below.</td></tr>'}</tbody></table>
-    <form id="addpc" class="row" style="margin-top:.5em"><input id="pcn" placeholder="Character" required aria-label="Character name"><input id="pcp" placeholder="Player" aria-label="Player name"><input id="pcl" type="number" min="1" max="20" value="1" style="width:5em" aria-label="Level"><button>Add</button></form></div>
+  $('#main').innerHTML=`<div class="card"><h2>Party</h2><table><thead><tr><th>Here</th><th>Character</th><th>Player</th><th>Level</th><th>Max HP</th><th></th></tr></thead><tbody>${
+    S.party.map((p,i)=>`<tr><td><input type="checkbox" data-on="${i}" ${p.on!==false?'checked':''} aria-label="Present" style="min-height:0;width:1.3em;height:1.3em"></td><td>${esc(p.name)}</td><td>${esc(p.player)}</td><td><input type="number" min="1" max="20" value="${+p.lvl||1}" data-lvl="${i}" style="width:4.5em" aria-label="Level"></td><td><input type="number" min="1" value="${p.max||''}" data-mhp="${i}" style="width:5em" aria-label="Maximum hit points"></td><td><button class="alt small" data-del="${i}">Remove</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">No characters yet. Add the party below.</td></tr>'}</tbody></table>
+    <form id="addpc" class="row" style="margin-top:.5em"><input id="pcn" placeholder="Character" required aria-label="Character name"><input id="pcp" placeholder="Player" aria-label="Player name"><input id="pcl" type="number" min="1" max="20" value="1" style="width:5em" aria-label="Level"><input id="pch" type="number" min="1" placeholder="Max HP" style="width:6em" aria-label="Maximum hit points"><button>Add</button></form></div>
   <div class="card"><h2>Where they are</h2><select id="loc" aria-label="Location">${opts}</select>
     <p class="muted">${esc(enc?enc.terrain:'')} · ${esc(subName(S.loc))}</p>
     <p><label>Scale encounters to: <select id="tgt" aria-label="Target difficulty">${Object.entries(TGT).map(([k,v])=>`<option value="${k}"${(S.target||'mod')===k?' selected':''}>${v}</option>`).join('')}</select></label> <span class="muted">Uses the levels of the characters ticked as here.</span></p>
@@ -132,29 +132,32 @@ function vTonight(){
   <div class="card"><h2>Two factions clash</h2><div id="clash"></div></div>
   <div class="card"><h2>Tonight's pull list</h2><div id="pull"></div></div>`;
   $('#loc').onchange=e=>{S.loc=e.target.value;S.last=null;save();vTonight()};
-  $('#addpc').onsubmit=e=>{e.preventDefault();S.party.push({name:$('#pcn').value.trim(),player:$('#pcp').value.trim(),lvl:+$('#pcl').value||1,on:true});save();vTonight()};
+  $('#addpc').onsubmit=e=>{e.preventDefault();S.party.push({name:$('#pcn').value.trim(),player:$('#pcp').value.trim(),lvl:+$('#pcl').value||1,max:+$('#pch').value||0,hp:+$('#pch').value||0,on:true});save();vTonight()};
   $('#main').querySelectorAll('[data-on]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.on].on=c.checked;save();renderRes()});
   $('#main').querySelectorAll('[data-lvl]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.lvl].lvl=+c.value||1;save();renderRes()});
+  $('#main').querySelectorAll('[data-mhp]').forEach(c=>c.onchange=()=>{const p=S.party[+c.dataset.mhp], was=p.max||0; p.max=+c.value||0; if(p.hp==null||p.hp>=was) p.hp=p.max; save()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
   renderRes(); renderPull(); renderClash();
 }
-function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; save(); renderRes(); }
+function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
   const sc=scale(L.groups,D.enc[L.loc.slice(0,5)],L.row.cat), G=sc.g, a=assess(G), m=minis(G);
   el.innerHTML=`<h3>${L.total?'Rolled '+L.total:'Row '+esc(L.key)} · ${esc(L.row.cat)}</h3>
   <p class="big">${G.map(g=>g.n+' × '+esc(g.name)+(g.hard?' (hardened)':'')).join(', ')}</p>
   ${sc.changed?`<p class="muted">Scaled for ${present().length} characters. The table as written gave ${L.groups.map(g=>g.n+' × '+esc(g.name)).join(', ')}.</p>`:''}${sc.notes.map(n=>`<p class="warn">${esc(n)}</p>`).join('')}<p>Doing: <b>${esc(L.row.mot||'not stated')}</b></p>
+  <div style="border-left:4px solid var(--red);padding:.3em .8em;background:#fff;margin:.5em 0"><span class="muted">Read aloud</span><br>${esc(describe(L,G).read)}</div>
   <p>Difficulty for those present: <span class="${a.cls}">${a.label}</span> <span class="muted">(${a.xp} XP against budget ${a.b.join(' / ')} low / moderate / high)</span></p>
   ${a.notes.map(n=>`<p class="warn">${esc(n)}</p>`).join('')}
   ${(()=>{const W=S.wave||{on:false,round:3},tot=G.reduce((a,g)=>a+g.n,0);let wc=W.on&&tot>=2?Math.max(1,Math.round(tot*0.4)):0;const late=[];for(const g of [...G].reverse()){if(wc<=0)break;const k=Math.min(wc,g.n);late.unshift({name:g.name,n:k});wc-=k}
     const start=G.map(g=>({name:g.name,n:g.n-(late.find(l=>l.name===g.name)?.n||0)})).filter(g=>g.n>0), fmt=a=>a.map(g=>g.n+' × '+esc(g.name)).join(', ');
     return `<p><label><input type="checkbox" id="wv" ${W.on?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Hold some back as reinforcements, arriving on round <select id="wr" aria-label="Arrival round">${[2,3,4,5,6,7,8,9,10].map(n=>`<option${n===W.round?' selected':''}>${n}</option>`).join('')}</select></label></p>`+(W.on?(late.length?`<p><b>On the table at the start:</b> ${fmt(start)}<br><b>Arriving on round ${W.round}:</b> ${fmt(late)}</p>`:'<p class="muted">Only one foe, so nothing to hold back.</p>'):'')})()}
-  <p>Player picture codes: ${G.map(g=>esc(g.name)+': '+(D.codes[g.name]?'<b>'+esc(D.codes[g.name])+'</b>':'<span class="muted">no picture yet</span>')).join(' · ')}</p>
+  <p>Player picture codes: ${G.map(g=>esc(g.name)+': '+(D.codes[g.name]?'<b>'+esc(D.codes[g.name])+'</b> '+showBtn('cre',D.codes[g.name],g.name):'<span class="muted">no picture yet</span>')).join(' · ')} <span id="pushmsg" class="muted" role="status"></span></p>
   <h3>Minis to pull</h3><table><thead><tr><th>For</th><th>Pull</th><th>Figure</th><th>Set and number</th><th>Owned</th></tr></thead><tbody>${
     m.map(g=>(g.picks.length?g.picks.map(p=>`<tr><td>${esc(g.name)}</td><td>${p.use}</td><td>${esc(p.name)} ${p.standin?'<span class="tag s">stand-in</span>':''}</td><td>${esc(p.set)} #${esc(p.no)}</td><td>${p.q}</td></tr>`).join(''):`<tr><td>${esc(g.name)}</td><td colspan="4" class="warn">No figure chosen yet for this creature.</td></tr>`)+(g.short>0&&g.picks.length?`<tr><td>${esc(g.name)}</td><td colspan="4" class="warn">Short by ${g.short}: use tokens or repeat a figure.</td></tr>`:'')).join('')}</tbody></table>
-  <div class="row" style="margin-top:.5em"><button id="addpull">Add to tonight's pull list</button><button class="alt" id="reroll">Roll the numbers again</button></div>`;
+  <div class="row" style="margin-top:.5em"><button id="goinit">Start initiative</button><button class="alt" id="addpull">Add to tonight's pull list</button><button class="alt" id="reroll">Roll the numbers again</button></div>`;
   $('#wv').onchange=e=>{S.wave={on:e.target.checked,round:(S.wave||{}).round||3};save();renderRes()}; $('#wr').onchange=e=>{S.wave={on:(S.wave||{}).on||false,round:+e.target.value};save();renderRes()};
+  $('#goinit').onclick=()=>{initStart();show('init')};
   $('#addpull').onclick=()=>{m.forEach(g=>g.picks.forEach(p=>S.pull.push({for:g.name,name:p.name,set:p.set,no:p.no,use:p.use,q:p.q,standin:p.standin,loc:S.loc})));save();renderPull()};
   $('#reroll').onclick=()=>encounter(L.key,L.total);
 }
@@ -227,7 +230,7 @@ function renderClash(){ const el=$('#clash'); if(!el) return; const C=S.clash, f
   const ap=$('#capply'); if(ap) ap.onclick=()=>{ const J=judge(C,C.pick), W=wb(); W.standing=W.standing||{}; W.hunted=W.hunted||{}; W.log=W.log||[];
     Object.entries(J.d).forEach(([f,n])=>{W.standing[f]=Math.max(-2,Math.min(2,(+W.standing[f]||0)+n))}); W.np=(+W.np||0)+J.np; if(J.hunt) W.hunted[J.hunt]=1;
     try{localStorage.setItem(WBKEY,JSON.stringify(W))}catch(e){} const fr=document.getElementById('fr-island'); if(fr) fr.remove();
-    S.clashLog=S.clashLog||[]; S.clashLog.push({at:new Date().toISOString(),loc:C.loc,a:C.a,b:C.b,pick:C.pick,how:C.how,d:J.d,np:J.np,hunt:J.hunt}); S.clash=null; save(); renderClash(); $('#clash').insertAdjacentHTML('beforeend','<p class="ok">Applied. The Island tab now shows the new Standing.</p>') };
+    S.clashLog=S.clashLog||[]; S.clashLog.push({at:new Date().toISOString(),loc:C.loc,a:C.a,b:C.b,pick:C.pick,how:C.how,d:J.d,np:J.np,hunt:J.hunt}); logEv('Faction clash at '+C.loc+': '+C.a+' against '+C.b+' · party '+C.pick+(C.pick==='stop'?' ('+C.how+')':'')+' · changes '+JSON.stringify(J.d)+' · notoriety +'+J.np+(J.hunt?' · hunted by '+J.hunt:'')); S.clash=null; save(); renderClash(); $('#clash').insertAdjacentHTML('beforeend','<p class="ok">Applied. The Island tab now shows the new Standing.</p>') };
   const cp=$('#cpull'); if(cp) cp.onclick=()=>{ [C.fa,C.fb].forEach(F=>minis(F.g).forEach(g=>g.picks.forEach(p=>S.pull.push({for:g.name,name:p.name,set:p.set,no:p.no,use:p.use,q:p.q,standin:p.standin,loc:C.loc})))); save(); renderPull(); $('#cmsg').textContent='Added.' };
   const cc=$('#cclear'); if(cc) cc.onclick=()=>{S.clash=null;save();renderClash()};
 }
@@ -243,18 +246,80 @@ function vTomb(){ const T=D.tomb, st=S.tomb;
   $('#main').querySelectorAll('[data-st]').forEach(s=>s.onchange=()=>{S.tomb[s.dataset.st]=+s.value;save();vTomb()});
   $('#main').querySelectorAll('[data-ev]').forEach(c=>c.onchange=()=>{S.tomb[c.dataset.ev]=c.checked;save()});
 }
+// ---------- Live push to players (encrypted, through a public relay) ----------
+const b64e=u=>btoa(String.fromCharCode(...u));
+let pushQ=Promise.resolve(), pushState='';
+function relayBase(){ return localStorage.getItem('flare.relay')||D.relay.base }
+async function push(msg){ const key=await crypto.subtle.importKey('raw',b64d(D.relay.k),'AES-GCM',false,['encrypt']), iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(msg)))), body=new Uint8Array(12+ct.length); body.set(iv); body.set(ct,12);
+  pushQ=pushQ.then(async()=>{ try{ const r=await fetch(relayBase()+'/'+D.relay.topic,{method:'POST',body:b64e(body)}); pushState=r.ok?'Sent to players '+new Date().toLocaleTimeString():'Players not reached ('+r.status+'). Use the code instead.'; }
+    catch(e){ pushState='Players not reached (no connection). Use the code instead.' } const el=document.getElementById('pushmsg'); if(el) el.textContent=pushState; await new Promise(r=>setTimeout(r,700)); });
+  return pushQ; }
+function logEv(t){ S.log=S.log||[]; S.log.push({at:new Date().toISOString(),t}); if(S.log.length>2000) S.log.shift(); save(); }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-show]'); if(!b) return; const [kind,val]=b.dataset.show.split('|');
+  if(kind==='cre'){ push({t:'cre',c:val}); logEv('Showed players a creature picture: '+(b.dataset.name||val)); }
+  if(kind==='npc'){ push({t:'npc',c:val}); S.known=S.known||{}; if(b.dataset.name) S.known[b.dataset.name]=true; logEv('Made NPC known: '+(b.dataset.name||val)); }
+  if(kind==='hex'){ push({t:'hex',h:val,w:D.words[val]||''}); S.given[val]=true; logEv('Opened hex '+val+' for players'); }
+  save(); b.textContent='Sent'; setTimeout(()=>{b.textContent=b.dataset.label||'Show players'},1500); });
+const showBtn=(kind,val,name,label)=>`<button class="alt small" data-show="${kind}|${esc(val)}" data-name="${esc(name||'')}" data-label="${esc(label||'Show players')}">${esc(label||'Show players')}</button>`;
+
+// ---------- Encounter description ----------
+const MOT={'Walking':'moving through, unhurried','Territorial Display':'making a show of themselves, loud and deliberate, warning something off','Sleeping':'asleep, or close to it','Mating':'paired off and paying attention to nothing else','Patrolling':'working a route, alert, looking for something','Wounded':'hurt, and moving like it','Fleeing/Pursuit*':'running hard, and not from you','Altered State':'not right: unsteady, glassy, slow to notice you','Hunting/Gathering':'hunting, heads low, quiet','Hunt/Gather':'hunting, heads low, quiet','Dying':'down and dying','Eating/Eaten*':'feeding','In combat*':'already fighting something','In Combat*':'already fighting something','Rest/relax/nest':'at rest, settled in','Resting/Camp':'camped and at rest','Defecating':'stopped and occupied, off guard','Art':'at work on something made with care','Meditating':'sitting still, eyes shut','Ritual':'in the middle of a rite','Diplomacy':'talking, formally, with someone','Laboring':'working, tools in hand','Lost/Searching':'searching, doubling back, unsure of the ground'};
+const NUMW=['no','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+function describe(L,G){ const terr=D.enc[L.loc.slice(0,5)]?.terrain||'', sk=D.sense[D.tkey[terr]]||null, h=[...(L.loc+L.key)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7), pick=a=>a[h%a.length];
+  const dist={heavy:[2,6,5],light:[2,6,10],mountain:[4,6,10],volcanic:[4,6,10],village:[2,6,10],ruins:[2,6,10]}[D.tkey[terr]]||[2,6,10]; let ft=0; for(let i=0;i<dist[0];i++) ft+=1+((h>>>(i*3))%dist[1]); ft*=dist[2];
+  const seen=G.map(g=>{const lk=D.looks[g.name], n=g.n<=12?NUMW[g.n]:String(g.n); return lk?(g.n===1?lk.one:n+' '+lk.many):(g.n===1?'a single shape':n+' shapes')+' you cannot yet put a name to'});
+  const snd=G.map(g=>D.looks[g.name]?.sound).filter(Boolean)[0];
+  const read=(sk?cap(pick(sk.s))+'. ':'')+(snd?cap(snd)+'. ':(sk?cap(pick(sk.h))+'. ':''))+'About '+ft+' feet off: '+seen.join(', and ')+'. They are '+(MOT[L.row.mot]||'about their own business')+'.';
+  return {read,ft}; }
+
+// ---------- Initiative ----------
+function initStart(){ const L=S.last; if(!L) return; const sc=scale(L.groups,D.enc[L.loc.slice(0,5)],L.row.cat), G=sc.g, W=S.wave||{on:false,round:3}; let id=1; const list=[];
+  present().forEach(p=>list.push({id:id++,n:p.name,k:'pc',init:null,hp:p.hp??p.max??0,max:p.max||0}));
+  const tot=G.reduce((a,g)=>a+g.n,0); let wc=W.on&&tot>=2?Math.max(1,Math.round(tot*0.4)):0, idx=0;
+  G.forEach(g=>{ const c=D.creatures[g.name]||{}; for(let i=1;i<=g.n;i++){ idx++; const hp=Math.round((c.hp||10)*(g.hard?1.5:1)); list.push({id:id++,n:g.name+' '+i,base:g.name,k:'foe',init:1+Math.floor(Math.random()*20)+(c.ini||0),hp,max:hp,ac:c.ac||null,wave:idx>tot-wc?W.round:0}); } });
+  S.init={on:true,round:1,turn:0,list,reveal:{},loc:L.loc}; sortInit(); logEv('Initiative started at '+L.loc+': '+G.map(g=>g.n+' × '+g.name).join(', ')); save(); pubInit(); }
+function activeList(){ const I=S.init; return I.list.filter(x=>!x.wave||x.wave<=I.round) }
+function sortInit(){ const I=S.init, cur=activeList()[I.turn]?.id; I.list.sort((a,b)=>(b.init??-99)-(a.init??-99)||(a.k==='pc'?-1:1)); if(cur!=null){const i=activeList().findIndex(x=>x.id===cur); if(i>=0) I.turn=i} }
+function pubInit(){ const I=S.init; if(!I||!I.on){ push({t:'init',off:1}); return } const A=activeList();
+  push({t:'init',r:I.round,c:I.turn,o:A.map(x=>[x.k==='pc'?x.n:(I.reveal[x.base]?x.n:'Foe '+x.id),x.k==='pc'?0:1,x.down?2:(x.max&&x.hp<=x.max/2?1:0)].concat(x.k==='pc'&&x.max?[x.hp,x.max]:[]))}); }
+function initNext(dir){ const I=S.init; let A=activeList(), n=A.length, guard=0; if(!n) return;
+  do{ I.turn+=dir; if(I.turn>=n){ I.round++; const arr=I.list.filter(x=>x.wave===I.round); if(arr.length) logEv('Round '+I.round+': reinforcements arrive ('+arr.length+')'); A=activeList(); n=A.length; I.turn=0; }
+      if(I.turn<0){ if(I.round>1){ I.round--; A=activeList(); n=A.length; } I.turn=Math.max(0,n-1); } }while(A[I.turn]?.down&&guard++<n+2);
+  save(); vInit(); pubInit(); }
+function vInit(){ const I=S.init;
+  if(!I||!I.on){ $('#main').innerHTML=`<div class="card"><h2>Initiative</h2><p>${S.last?'Current encounter at '+esc(S.last.loc)+': <b>'+scale(S.last.groups,D.enc[S.last.loc.slice(0,5)],S.last.row.cat).g.map(g=>g.n+' × '+esc(g.name)).join(', ')+'</b>':'No encounter rolled yet. Roll one on the Tonight tab, or start an empty tracker.'}</p>
+    <div class="row">${S.last?'<button id="istart">Start with this encounter</button>':''}<button class="alt" id="iempty">Start an empty tracker</button></div><p class="muted">Foes roll automatically. Type each character's initiative. Players see the order and their own party's hit points on their phones. Foes show as "Foe 1" until you reveal them, and foe hit points never show (only "Bloodied" at half).</p></div>`;
+    const a=$('#istart'); if(a) a.onclick=()=>{initStart();vInit()}; $('#iempty').onclick=()=>{let id=1;S.init={on:true,round:1,turn:0,list:present().map(p=>({id:id++,n:p.name,k:'pc',init:null,hp:p.hp??p.max??0,max:p.max||0})),reveal:{},loc:S.loc};save();vInit();pubInit()}; return; }
+  const A=activeList(), cur=A[I.turn], late=I.list.filter(x=>x.wave&&x.wave>I.round), bases=[...new Set(I.list.filter(x=>x.k==='foe').map(x=>x.base))];
+  $('#main').innerHTML=`<div class="card"><div class="row"><span class="big">Round ${I.round}</span><button class="alt" id="iprev">Back</button><button id="inext">Next turn</button><span class="big">${cur?esc(cur.n):''}</span></div><p id="pushmsg" class="muted" role="status">${esc(pushState)}</p>
+   <table><thead><tr><th>Init</th><th>Name</th><th>AC</th><th>Hit points</th><th>Damage / heal</th><th></th></tr></thead><tbody>${A.map((x,i)=>`<tr style="${i===I.turn?'background:#f3dcc6;font-weight:bold':''}${x.down?';opacity:.45':''}"><td><input type="number" data-ii="${x.id}" value="${x.init??''}" style="width:4.2em" aria-label="Initiative for ${esc(x.n)}"></td><td>${esc(x.n)} ${x.k==='pc'?'<span class="tag">PC</span>':''}${x.wave?'<span class="tag s">arrived round '+x.wave+'</span>':''}</td><td>${x.ac??''}</td><td>${x.max?`${x.hp} / ${x.max}${x.hp<=x.max/2&&!x.down?' <span class="warn">Bloodied</span>':''}`:'<span class="muted">not entered</span>'}</td><td>${x.max?`<input type="number" data-dmg="${x.id}" placeholder="amount" style="width:5.5em" aria-label="Amount for ${esc(x.n)}"> <button class="alt small" data-hit="${x.id}">Damage</button> <button class="alt small" data-heal="${x.id}">Heal</button>`:''}</td><td><button class="alt small" data-down="${x.id}">${x.down?'Back up':'Down'}</button> <button class="alt small" data-rm="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table>
+   ${late.length?`<p class="muted">Not yet on the table: ${late.map(x=>esc(x.n)+' (round '+x.wave+')').join(', ')}</p>`:''}
+   <form id="iadd" class="row" style="margin-top:.5em"><input id="ian" placeholder="Add a name" required aria-label="Name"><input id="iai" type="number" placeholder="Init" style="width:5em" aria-label="Initiative"><input id="iah" type="number" placeholder="HP (foe)" style="width:6.5em" aria-label="Hit points"><button class="alt">Add</button></form></div>
+  <div class="card"><h2>What players see</h2><p>${bases.map(b=>`<label style="margin-right:1em"><input type="checkbox" data-rev="${esc(b)}" ${I.reveal[b]?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Show the name "${esc(b)}"</label>`).join('')||'<span class="muted">No foes.</span>'}</p><div class="row"><button class="alt" id="iresend">Send again</button><button id="iend">End the encounter</button></div></div>`;
+  $('#inext').onclick=()=>initNext(1); $('#iprev').onclick=()=>initNext(-1); $('#iresend').onclick=()=>pubInit();
+  $('#iend').onclick=()=>{ if(!confirm('End this encounter and clear the tracker?')) return; logEv('Initiative ended in round '+I.round+'. Down: '+(I.list.filter(x=>x.down).map(x=>x.n).join(', ')||'none')); S.init={on:false}; save(); pubInit(); vInit() };
+  const byId=id=>I.list.find(x=>x.id===+id), re=()=>{save();vInit();pubInit()};
+  $('#main').querySelectorAll('[data-ii]').forEach(e=>e.onchange=()=>{const x=byId(e.dataset.ii); x.init=e.value===''?null:+e.value; sortInit(); re()});
+  $('#main').querySelectorAll('[data-hit],[data-heal]').forEach(b=>b.onclick=()=>{const id=b.dataset.hit||b.dataset.heal, x=byId(id), v=Math.abs(+($('#main').querySelector('[data-dmg="'+id+'"]').value)||0); if(!v) return; x.hp=Math.max(0,Math.min(x.max,x.hp+(b.dataset.hit?-v:v))); if(x.hp===0&&!x.down){x.down=true;logEv(x.n+' went down in round '+I.round)} if(x.hp>0) x.down=false; if(x.k==='pc'){const pc=S.party.find(q=>q.name===x.n); if(pc) pc.hp=x.hp} re()});
+  $('#main').querySelectorAll('[data-down]').forEach(b=>b.onclick=()=>{const x=byId(b.dataset.down); x.down=!x.down; if(x.down) logEv(x.n+' went down in round '+I.round); re()});
+  $('#main').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const cur=activeList()[I.turn]?.id; I.list=I.list.filter(x=>x.id!==+b.dataset.rm); const i=activeList().findIndex(x=>x.id===cur); I.turn=i>=0?i:Math.min(I.turn,Math.max(0,activeList().length-1)); re()});
+  $('#main').querySelectorAll('[data-rev]').forEach(c=>c.onchange=()=>{I.reveal[c.dataset.rev]=c.checked; re()});
+  $('#iadd').onsubmit=e=>{e.preventDefault(); const hp=+$('#iah').value||0, id=Math.max(0,...I.list.map(x=>x.id))+1, nm=$('#ian').value.trim(), ini=$('#iai').value===''?null:+$('#iai').value; I.list.push(hp?{id,n:nm,base:nm,k:'foe',init:ini,hp,max:hp,ac:null,wave:0}:{id,n:nm,k:'pc',init:ini}); sortInit(); re()};
+}
 // ---------- NPCs ----------
 function vNpcs(){ S.known=S.known||{}; const groups={}; D.npcs.forEach(n=>(groups[n.where]=groups[n.where]||[]).push(n));
   $('#main').innerHTML=`<div class="card"><h2>NPCs</h2><p>When the party meets someone, give the players that person's code. They type it under People on the player site and get the name and picture, nothing else. Tick "Known" to keep track.</p></div>`+
-  Object.entries(groups).map(([w,list])=>`<div class="card"><h2>${esc(w)}</h2><table><thead><tr><th>Picture</th><th>Name</th><th>Code</th><th>Known</th></tr></thead><tbody>${list.map(n=>`<tr><td>${n.imgs.map(i=>`<img src="${esc(i)}" alt="${esc(n.name)}" loading="lazy" style="height:90px;border-radius:6px;margin-right:4px">`).join('')||'<span class="muted">no picture yet</span>'}</td><td><b>${esc(n.name)}</b><br><span class="muted">${esc(n.role)}</span></td><td><b>${esc(n.code)}</b></td><td><input type="checkbox" data-kn="${esc(n.name)}" ${S.known[n.name]?'checked':''} aria-label="Known to players" style="min-height:0;width:1.3em;height:1.3em"></td></tr>`).join('')}</tbody></table></div>`).join('');
+  Object.entries(groups).map(([w,list])=>`<div class="card"><h2>${esc(w)}</h2><table><thead><tr><th>Picture</th><th>Name</th><th>Code</th><th>Known</th></tr></thead><tbody>${list.map(n=>`<tr><td>${n.imgs.map(i=>`<img src="${esc(i)}" alt="${esc(n.name)}" loading="lazy" style="height:90px;border-radius:6px;margin-right:4px">`).join('')||'<span class="muted">no picture yet</span>'}</td><td><b>${esc(n.name)}</b><br><span class="muted">${esc(n.role)}</span></td><td><b>${esc(n.code)}</b><br>${showBtn('npc',n.code,n.name)}</td><td><input type="checkbox" data-kn="${esc(n.name)}" ${S.known[n.name]?'checked':''} aria-label="Known to players" style="min-height:0;width:1.3em;height:1.3em"></td></tr>`).join('')}</tbody></table></div>`).join('');
   $('#main').querySelectorAll('[data-kn]').forEach(c=>c.onchange=()=>{S.known[c.dataset.kn]=c.checked;save()});
 }
 // ---------- Players ----------
 function vPlayers(){ $('#main').innerHTML=`<div class="card"><h2>Player site</h2><p>Address: <a href="../players/">${esc(new URL('../players/',location.href).href)}</a></p>
   <p>Say a hex's unlock word aloud when the party reaches it. The word opens that hex's pictures on their device and stays open there.</p>
   <p>Master word (opens every hex): <b>${esc(D.master_word)}</b></p></div>
-  <div class="card"><table><thead><tr><th>Hex</th><th>Name</th><th>Unlock word</th><th>Given out</th></tr></thead><tbody>${D.hexes.map(h=>{const n=h.id.slice(3),o=D.open_hexes.includes(n);return `<tr><td>${n}</td><td>${esc(h.name)}</td><td>${o?'<span class="muted">open from the start</span>':'<b>'+esc(D.words[n])+'</b>'}</td><td>${o?'':`<input type="checkbox" data-g="${n}" ${S.given[n]?'checked':''} aria-label="Given out" style="min-height:0;width:1.3em;height:1.3em">`}</td></tr>`}).join('')}</tbody></table></div>`;
-  $('#main').insertAdjacentHTML('beforeend',`<div class="card"><h2>Creature picture codes</h2><p class="muted">Give a code when the party sees the creature. Players type it under Sightings and get the picture with no name.</p><table><thead><tr><th>Creature</th><th>Code</th></tr></thead><tbody>${Object.entries(D.codes).map(([n,c])=>`<tr><td>${esc(n)}</td><td><b>${esc(c)}</b></td></tr>`).join('')}</tbody></table></div>`);
+  <div class="card"><table><thead><tr><th>Hex</th><th>Name</th><th>Unlock word</th><th>Given out</th></tr></thead><tbody>${D.hexes.map(h=>{const n=h.id.slice(3),o=D.open_hexes.includes(n);return `<tr><td>${n}</td><td>${esc(h.name)}</td><td>${o?'<span class="muted">open from the start</span>':'<b>'+esc(D.words[n])+'</b>'}</td><td>${o?'':`<input type="checkbox" data-g="${n}" ${S.given[n]?'checked':''} aria-label="Given out" style="min-height:0;width:1.3em;height:1.3em"> ${showBtn('hex',n,'','Open for players')}`}</td></tr>`}).join('')}</tbody></table></div>`;
+  $('#main').insertAdjacentHTML('beforeend',`<div class="card"><h2>Creature picture codes</h2><p class="muted">Give a code when the party sees the creature. Players type it under Sightings and get the picture with no name.</p><table><thead><tr><th>Creature</th><th>Code</th></tr></thead><tbody>${Object.entries(D.codes).map(([n,c])=>`<tr><td>${esc(n)}</td><td><b>${esc(c)}</b> ${showBtn('cre',c,n)}</td></tr>`).join('')}</tbody></table></div>`);
   $('#main').querySelectorAll('[data-g]').forEach(c=>c.onchange=()=>{S.given[c.dataset.g]=c.checked;save()});
 }
 // ---------- Night file ----------
