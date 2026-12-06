@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Table book</title>
+<style>
+[hidden]{display:none!important}
+:root{--red:#8C2F1B;--ink:#2b2118;--paper:#f4ead7;--card:#fbf5e8;--line:#cdbb9a;--warn:#a4161a;--ok:#2f6b3a}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font-family:Georgia,'Times New Roman',serif;background:var(--paper);color:var(--ink);font-size:17px}
+button,select,input{font:inherit}button{background:var(--red);color:#fff;border:0;border-radius:6px;padding:.5em .9em;cursor:pointer;min-height:44px}
+button.alt{background:#fff;color:var(--red);border:1px solid var(--red)}button.small{min-height:34px;padding:.2em .6em;font-size:.9em}
+input,select{padding:.45em;border:1px solid var(--line);border-radius:6px;background:#fff;min-height:44px}
+h1,h2,h3{color:var(--red);margin:.6em 0 .3em}h2{font-size:1.25em}h3{font-size:1.05em}
+#lock{max-width:26em;margin:12vh auto;padding:1.5em;background:var(--card);border:1px solid var(--line);border-radius:10px}
+#lock input[type=password]{width:100%;margin:.5em 0}#msg{color:var(--warn);min-height:1.4em}
+nav{display:flex;flex-wrap:wrap;gap:.3em;padding:.4em;background:var(--red);position:sticky;top:0;z-index:5}
+nav button{background:transparent;border:1px solid #ffffff66;min-height:40px}nav button.on{background:#fff;color:var(--red)}
+main{padding:.8em;max-width:1100px;margin:0 auto}.frame{position:fixed;left:0;right:0;bottom:0;border:0;width:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.8em;margin:.6em 0}
+.row{display:flex;flex-wrap:wrap;gap:.5em;align-items:center}table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:.35em .4em;text-align:left;vertical-align:top}th{color:var(--red);font-size:.9em}
+.tag{display:inline-block;border-radius:4px;padding:0 .4em;font-size:.85em;border:1px solid var(--line);background:#fff}
+.tag.s{border-color:#b7791f;color:#8a5a00}.warn{color:var(--warn);font-weight:bold}.ok{color:var(--ok);font-weight:bold}.muted{color:#6b5d4a;font-size:.92em}
+.big{font-size:1.5em;color:var(--red)}@media print{nav,#lock,button,.noprint{display:none!important}body{background:#fff}}
+</style></head><body>
+<div id="lock"><h1>Table book</h1><p class="muted">Enter the passcode.</p>
+<form id="f"><input type="password" id="pw" autocomplete="current-password" aria-label="Passcode" autofocus>
+<label class="muted"><input type="checkbox" id="rem" style="min-height:0"> Remember on this device</label>
+<p id="msg" role="alert"></p><button type="submit">Open</button></form></div>
+<div id="app" hidden><nav id="nav"></nav><main id="main"></main></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let KEYS=null, D=null;
+const SKEY='flare.shell.v1', APPKEYS=['flare.shell.v1','trebaz.watchbook.v1','eberron-encounter-planner-v1','tsPre'];
+let S=Object.assign({party:[],loc:'TS-14-01',pull:[],tomb:{},given:{},last:null},store.get(SKEY,{}));
+const save=()=>store.set(SKEY,S);
+
+async function unwrap(pass,kf){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64d(kf.salt),iterations:kf.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(kf.iv)},key,b64d(kf.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function startWorker(){
+  if(!('serviceWorker' in navigator)) throw new Error('This browser cannot run the table book (no service worker). Use Chrome, Edge, Firefox or Safari over https.');
+  await navigator.serviceWorker.register('sw.js');
+  const reg=await navigator.serviceWorker.ready;
+  if(!navigator.serviceWorker.controller) await new Promise(r=>{navigator.serviceWorker.addEventListener('controllerchange',r,{once:true});setTimeout(r,4000)});
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='need-keys'&&e.ports[0])e.ports[0].postMessage(KEYS||{})});
+  const sw=navigator.serviceWorker.controller||reg.active;
+  await new Promise((res,rej)=>{const ch=new MessageChannel();ch.port1.onmessage=()=>res();sw.postMessage({type:'keys',k:KEYS.k,n:KEYS.n},[ch.port2]);setTimeout(()=>rej(new Error('The page could not start. Reload and try again.')),6000)});
+}
+async function openBook(keys){
+  KEYS=keys; await startWorker();
+  const r=await fetch('shell.json',{cache:'no-store'}); if(!r.ok) throw new Error('Could not load the campaign data ('+r.status+').');
+  D=await r.json(); $('#lock').hidden=true; $('#app').hidden=false; buildNav(); show('tonight');
+}
+$('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textContent='Opening…';
+  try{const kf=await (await fetch('key.json',{cache:'no-store'})).json(); let keys;
+    try{keys=await unwrap($('#pw').value,kf)}catch(err){$('#msg').textContent='That passcode did not open the book.';return}
+    if($('#rem').checked) store.set('flare.dm.keys',keys); else sessionStorage.setItem('flare.dm.keys',JSON.stringify(keys));
+    await openBook(keys);
+  }catch(err){$('#msg').textContent=err.message||String(err)}});
+(async()=>{const k=store.get('flare.dm.keys',null)||JSON.parse(sessionStorage.getItem('flare.dm.keys')||'null');
+  if(k){try{$('#msg').textContent='Opening…';await openBook(k)}catch(e){$('#msg').textContent=e.message||String(e)}}})();
+
+const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['tomb','Tomb'],['players','Players'],['night','Night file']];
+const FRAMES={island:'app/island/index.html',regalport:'app/regalport/index.html',planner:'app/planner/index.html',figures:'app/figures/index.html'};
+function buildNav(){ $('#nav').innerHTML=TABS.map(([id,t])=>`<button data-t="${id}">${t}</button>`).join('');
+  $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)}); }
+function show(id){
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
+  document.querySelectorAll('iframe.frame').forEach(f=>f.hidden=true);
+  if(FRAMES[id]){ $('#main').hidden=true; let f=document.getElementById('fr-'+id);
+    if(!f){f=document.createElement('iframe');f.id='fr-'+id;f.className='frame';f.title=id;f.src=FRAMES[id];document.body.appendChild(f)}
+    f.style.top=$('#nav').getBoundingClientRect().height+'px'; f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'; f.hidden=false; return; }
+  $('#main').hidden=false; ({tonight:vTonight,tomb:vTomb,players:vPlayers,night:vNight}[id])();
+}
+addEventListener('resize',()=>document.querySelectorAll('iframe.frame').forEach(f=>{f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'}));
+
+// ---------- Tonight: party, location, encounter, minis ----------
+const d=n=>1+Math.floor(Math.random()*n);
+function rollNum(s){ s=(s||'').trim(); if(!s) return 1; if(/^\d+$/.test(s)) return +s;
+  const m=/^(\d*)d(\d+)([+-]\d+)?$/.exec(s); if(!m) return 1; let t=0; for(let i=0;i<(+m[1]||1);i++) t+=d(+m[2]); return Math.max(1,t+(+m[3]||0)); }
+function groupsFor(row){
+  const parts=row.who.split(',').map(p=>p.trim()), rk=parts.map(p=>/^(\w+) (\d+)$/.exec(p));
+  if(rk.every(m=>m&&D.rank[m[1]])) return rk.map(m=>({name:D.rank[m[1]],n:+m[2]}));
+  const name=D.rank[row.who]||D.alias[row.who]||row.who; return [{name,n:rollNum(row.num)}];
+}
+function present(){return S.party.filter(p=>p.on!==false)}
+function budget(){const t=[0,0,0];present().forEach(p=>{const b=D.budget[Math.min(20,Math.max(1,+p.lvl||1))]||[0,0,0];b.forEach((v,i)=>t[i]+=v)});return t}
+function assess(groups){
+  const xp=groups.reduce((a,g)=>a+(D.creatures[g.name]?.xp||200)*(g.hard?2:1)*g.n,0), foes=groups.reduce((a,g)=>a+g.n,0), pcs=present().length, b=budget();
+  let label='No party entered', cls='muted'; if(pcs){ if(xp<=b[0]){label='Low';cls='ok'} else if(xp<=b[1]){label='Moderate';cls='ok'} else if(xp<=b[2]){label='High';cls='warn'} else {label='Beyond High: deadly risk';cls='warn'} }
+  const notes=[]; if(pcs&&foes>=pcs*2) notes.push('Outnumbered two to one or worse: the foes get far more actions.');
+  if(pcs>=4&&foes===1) notes.push('A single foe against '+pcs+': the party gets far more actions. Add minions or terrain.');
+  return {xp,foes,b,label,cls,notes};
+}
+const TGT={asis:'As written (no scaling)',low:'Low',mod:'Moderate',high:'High'};
+function scale(groups,enc,cat){
+  const g=groups.map(x=>({...x,was:x.n})), pcs=present().length, t=S.target||'mod', notes=[];
+  if(t==='asis'||!pcs) return {g,notes,changed:false};
+  const b=budget(), band={low:[b[0]*0.5,b[0]],mod:[b[0],b[1]],high:[b[1],b[2]]}[t], xpOf=x=>(D.creatures[x.name]?.xp||200)*(x.hard?2:1);
+  const tot=()=>g.reduce((a,x)=>a+xpOf(x)*x.n,0), foes=()=>g.reduce((a,x)=>a+x.n,0), cap=Math.max(pcs*2,4);
+  let guard=0;
+  while(tot()>band[1]&&guard++<200){const c=g.filter(x=>x.n>1).sort((a,b)=>xpOf(b)-xpOf(a))[0]; if(!c)break; c.n--}
+  while(tot()<band[0]&&foes()<cap&&guard++<400){const c=g.filter(x=>tot()+xpOf(x)<=band[1]).sort((a,b)=>xpOf(b)-xpOf(a))[0]; if(!c)break; c.n++}
+  if(tot()<band[0]&&enc){ // reinforce with the toughest local creature that fits
+    const have=new Set(g.map(x=>x.name)), pool={};
+    for(const r of Object.values(enc.rows)) for(const x of groupsFor(r)) if(!have.has(x.name)&&D.creatures[x.name]) pool[x.name]=Math.max(pool[x.name]||0,(r.cat===cat?2:1));
+    const c=Object.keys(pool).map(n=>({name:n,n:0,was:0,added:true,pr:pool[n]})).filter(x=>xpOf(x)<=band[1]-tot()).sort((a,b)=>b.pr-a.pr||xpOf(b)-xpOf(a))[0];
+    if(c){ g.push(c); while(tot()+xpOf(c)<=band[1]&&c.n<pcs&&(tot()<band[0]||c.n<1)) c.n++; if(!c.n) g.pop(); if(c.n){ notes.push('Reinforced with '+c.name+' from this hex\'s own table, because the rolled creatures alone are too weak for this party.');} } }
+  if(tot()<band[0]){ for(const x of [...g].sort((a,b)=>xpOf(b)*b.n-xpOf(a)*a.n)){ if(tot()>=band[0])break; if(tot()+xpOf(x)*x.n<=band[1]) x.hard=true; }
+    if(g.some(x=>x.hard)) notes.push('Hardened: give those creatures maximum hit points and +2 to attack and damage rolls. Counted as double XP (a rule of thumb, not from the rulebook).'); }
+  if(tot()>band[1]) notes.push(tot()>b[2]?'Too strong for this party even at the smallest number. Run it as a sighting, a chase or a parley, not a fight.':'Cannot go lower than this: it sits above the '+TGT[t]+' target.');
+  else if(tot()<band[0]) notes.push('Still light even hardened and at the most figures the table can handle. Treat it as scenery, or add a second wave.');
+  return {g,notes,changed:g.some(x=>x.n!==x.was||x.hard)};
+}
+function minis(groups){ return groups.map(g=>{ let need=g.n; const picks=[]; for(const f of (D.creatures[g.name]?.figs||[])){ if(need<=0) break; const use=Math.min(need,f.q); picks.push({...f,use}); need-=use; } return {...g,picks,short:need}; }); }
+function subName(id){for(const h of D.hexes){const s=h.subs.find(s=>s.id===id);if(s)return s.name}return id}
+function vTonight(){
+  const hex=S.loc.slice(0,5), enc=D.enc[hex], opts=D.hexes.map(h=>`<optgroup label="${esc(h.id+' · '+h.name)}">`+h.subs.map(s=>`<option value="${s.id}"${s.id===S.loc?' selected':''}>${esc(s.id+' · '+s.name)}</option>`).join('')+'</optgroup>').join('');
+  $('#main').innerHTML=`<div class="card"><h2>Party</h2><table><thead><tr><th>Here</th><th>Character</th><th>Player</th><th>Level</th><th></th></tr></thead><tbody>${
+    S.party.map((p,i)=>`<tr><td><input type="checkbox" data-on="${i}" ${p.on!==false?'checked':''} aria-label="Present" style="min-height:0;width:1.3em;height:1.3em"></td><td>${esc(p.name)}</td><td>${esc(p.player)}</td><td><input type="number" min="1" max="20" value="${+p.lvl||1}" data-lvl="${i}" style="width:4.5em" aria-label="Level"></td><td><button class="alt small" data-del="${i}">Remove</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">No characters yet. Add the party below.</td></tr>'}</tbody></table>
+    <form id="addpc" class="row" style="margin-top:.5em"><input id="pcn" placeholder="Character" required aria-label="Character name"><input id="pcp" placeholder="Player" aria-label="Player name"><input id="pcl" type="number" min="1" max="20" value="1" style="width:5em" aria-label="Level"><button>Add</button></form></div>
+  <div class="card"><h2>Where they are</h2><select id="loc" aria-label="Location">${opts}</select>
+    <p class="muted">${esc(enc?enc.terrain:'')} · ${esc(subName(S.loc))}</p>
+    <p><label>Scale encounters to: <select id="tgt" aria-label="Target difficulty">${Object.entries(TGT).map(([k,v])=>`<option value="${k}"${(S.target||'mod')===k?' selected':''}>${v}</option>`).join('')}</select></label> <span class="muted">Uses the levels of the characters ticked as here.</span></p>
+    <div class="row"><button id="roll">Roll this hex's table (3d6)</button><select id="pick" aria-label="Pick a row"><option value="">or pick a row…</option>${enc?Object.entries(enc.rows).map(([k,r])=>`<option value="${k}">${k} · ${esc(r.who)} ${esc(r.num)} · ${esc(r.mot)}</option>`).join(''):''}</select></div>
+    <div id="res"></div></div>
+  <div class="card"><h2>Tonight's pull list</h2><div id="pull"></div></div>`;
+  $('#loc').onchange=e=>{S.loc=e.target.value;S.last=null;save();vTonight()};
+  $('#addpc').onsubmit=e=>{e.preventDefault();S.party.push({name:$('#pcn').value.trim(),player:$('#pcp').value.trim(),lvl:+$('#pcl').value||1,on:true});save();vTonight()};
+  $('#main').querySelectorAll('[data-on]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.on].on=c.checked;save();renderRes()});
+  $('#main').querySelectorAll('[data-lvl]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.lvl].lvl=+c.value||1;save();renderRes()});
+  $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
+  $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
+  renderRes(); renderPull();
+}
+function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; save(); renderRes(); }
+function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
+  const sc=scale(L.groups,D.enc[L.loc.slice(0,5)],L.row.cat), G=sc.g, a=assess(G), m=minis(G);
+  el.innerHTML=`<h3>${L.total?'Rolled '+L.total:'Row '+esc(L.key)} · ${esc(L.row.cat)}</h3>
+  <p class="big">${G.map(g=>g.n+' × '+esc(g.name)+(g.hard?' (hardened)':'')).join(', ')}</p>
+  ${sc.changed?`<p class="muted">Scaled for ${present().length} characters. The table as written gave ${L.groups.map(g=>g.n+' × '+esc(g.name)).join(', ')}.</p>`:''}${sc.notes.map(n=>`<p class="warn">${esc(n)}</p>`).join('')}<p>Doing: <b>${esc(L.row.mot||'not stated')}</b></p>
+  <p>Difficulty for those present: <span class="${a.cls}">${a.label}</span> <span class="muted">(${a.xp} XP against budget ${a.b.join(' / ')} low / moderate / high)</span></p>
+  ${a.notes.map(n=>`<p class="warn">${esc(n)}</p>`).join('')}
+  <p>Player picture codes: ${G.map(g=>esc(g.name)+': '+(D.codes[g.name]?'<b>'+esc(D.codes[g.name])+'</b>':'<span class="muted">no picture yet</span>')).join(' · ')}</p>
+  <h3>Minis to pull</h3><table><thead><tr><th>For</th><th>Pull</th><th>Figure</th><th>Set and number</th><th>Owned</th></tr></thead><tbody>${
+    m.map(g=>(g.picks.length?g.picks.map(p=>`<tr><td>${esc(g.name)}</td><td>${p.use}</td><td>${esc(p.name)} ${p.standin?'<span class="tag s">stand-in</span>':''}</td><td>${esc(p.set)} #${esc(p.no)}</td><td>${p.q}</td></tr>`).join(''):`<tr><td>${esc(g.name)}</td><td colspan="4" class="warn">No figure chosen yet for this creature.</td></tr>`)+(g.short>0&&g.picks.length?`<tr><td>${esc(g.name)}</td><td colspan="4" class="warn">Short by ${g.short}: use tokens or repeat a figure.</td></tr>`:'')).join('')}</tbody></table>
+  <div class="row" style="margin-top:.5em"><button id="addpull">Add to tonight's pull list</button><button class="alt" id="reroll">Roll the numbers again</button></div>`;
+  $('#addpull').onclick=()=>{m.forEach(g=>g.picks.forEach(p=>S.pull.push({for:g.name,name:p.name,set:p.set,no:p.no,use:p.use,q:p.q,standin:p.standin,loc:S.loc})));save();renderPull()};
+  $('#reroll').onclick=()=>encounter(L.key,L.total);
+}
+function renderPull(){ const el=$('#pull'); if(!el) return; const agg={}; S.pull.forEach(p=>{const k=p.set+'#'+p.no; const a=agg[k]||(agg[k]={...p,use:0,fors:new Set()}); a.use=Math.max(a.use,p.use); a.fors.add(p.for)});
+  const rows=Object.values(agg).sort((a,b)=>a.set.localeCompare(b.set)||String(a.no).localeCompare(String(b.no),undefined,{numeric:true}));
+  el.innerHTML=rows.length?`<p class="muted">Counts are the most needed at one time, so a figure reused across encounters is pulled once.</p><table><thead><tr><th>Pull</th><th>Figure</th><th>Set and number</th><th>Used for</th><th>Drawer</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.use}</td><td>${esc(r.name)} ${r.standin?'<span class="tag s">stand-in</span>':''}</td><td>${esc(r.set)} #${esc(r.no)}</td><td>${esc([...r.fors].join(', '))}</td><td class="muted">not entered</td></tr>`).join('')}</tbody></table>
+  <div class="row noprint" style="margin-top:.5em"><button class="alt" onclick="print()">Print</button><button class="alt" id="clrpull">Clear the list</button></div>`:'<p class="muted">Empty. Roll or pick encounters above and add them.</p>';
+  const c=$('#clrpull'); if(c) c.onclick=()=>{if(confirm('Clear tonight\'s pull list?')){S.pull=[];save();renderPull()}};
+}
+
+// ---------- Tomb ----------
+const SEAL=['Party does not know of it','Party knows where it is','Party holds it','Someone else holds it','Set in the door'];
+function vTomb(){ const T=D.tomb, st=S.tomb;
+  const line=o=>`<tr><td><b>${esc(o.name)}</b><br><span class="muted">${esc(o.where)}</span></td><td><select data-st="${o.id}" aria-label="Status of ${esc(o.name)}">${SEAL.map((s,i)=>`<option value="${i}"${(+st[o.id]||0)===i?' selected':''}>${s}</option>`).join('')}</select></td></tr>`;
+  const inDoor=[...T.seals,...T.locks].filter(o=>+st[o.id]===4).length;
+  $('#main').innerHTML=`<div class="card"><h2>The tomb</h2><p>${esc(T.place)}</p><p class="big">${inDoor} of 7 pieces set in the door</p></div>
+  <div class="card"><h2>Five seals</h2><table><tbody>${T.seals.map(line).join('')}</tbody></table></div>
+  <div class="card"><h2>Two lock plates (Emberdeep)</h2><table><tbody>${T.locks.map(line).join('')}</tbody></table></div>
+  <div class="card"><h2>Events that must happen</h2><table><thead><tr><th>Done</th><th>Event</th><th>If the party walks past it</th></tr></thead><tbody>${T.events.map(([id,t,fb])=>`<tr><td><input type="checkbox" data-ev="${id}" ${st[id]?'checked':''} aria-label="Done" style="min-height:0;width:1.3em;height:1.3em"></td><td>${esc(t)}</td><td class="muted">${esc(fb)}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#main').querySelectorAll('[data-st]').forEach(s=>s.onchange=()=>{S.tomb[s.dataset.st]=+s.value;save();vTomb()});
+  $('#main').querySelectorAll('[data-ev]').forEach(c=>c.onchange=()=>{S.tomb[c.dataset.ev]=c.checked;save()});
+}
+// ---------- Players ----------
+function vPlayers(){ $('#main').innerHTML=`<div class="card"><h2>Player site</h2><p>Address: <a href="../players/">${esc(new URL('../players/',location.href).href)}</a></p>
+  <p>Say a hex's unlock word aloud when the party reaches it. The word opens that hex's pictures on their device and stays open there.</p>
+  <p>Master word (opens every hex): <b>${esc(D.master_word)}</b></p></div>
+  <div class="card"><table><thead><tr><th>Hex</th><th>Name</th><th>Unlock word</th><th>Given out</th></tr></thead><tbody>${D.hexes.map(h=>{const n=h.id.slice(3),o=D.open_hexes.includes(n);return `<tr><td>${n}</td><td>${esc(h.name)}</td><td>${o?'<span class="muted">open from the start</span>':'<b>'+esc(D.words[n])+'</b>'}</td><td>${o?'':`<input type="checkbox" data-g="${n}" ${S.given[n]?'checked':''} aria-label="Given out" style="min-height:0;width:1.3em;height:1.3em">`}</td></tr>`}).join('')}</tbody></table></div>`;
+  $('#main').insertAdjacentHTML('beforeend',`<div class="card"><h2>Creature picture codes</h2><p class="muted">Give a code when the party sees the creature. Players type it under Sightings and get the picture with no name.</p><table><thead><tr><th>Creature</th><th>Code</th></tr></thead><tbody>${Object.entries(D.codes).map(([n,c])=>`<tr><td>${esc(n)}</td><td><b>${esc(c)}</b></td></tr>`).join('')}</tbody></table></div>`);
+  $('#main').querySelectorAll('[data-g]').forEach(c=>c.onchange=()=>{S.given[c.dataset.g]=c.checked;save()});
+}
+// ---------- Night file ----------
+function vNight(){ $('#main').innerHTML=`<div class="card"><h2>Night file</h2><p>Saves everything this device remembers: the party, pull list, tomb tracker, and the Island, Regalport and Planner trackers.</p>
+  <div class="row"><button id="exp">Export tonight's file</button><label class="row">Import a file <input type="file" id="imp" accept="application/json,.json"></label></div><p id="nmsg" class="muted" role="status"></p></div>
+  <div class="card"><h2>This device</h2><button class="alt" id="lockdev">Lock and forget the passcode on this device</button></div>`;
+  $('#exp').onclick=()=>{const out={exported:new Date().toISOString(),app:'flare-campaign',keys:{}};APPKEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)out.keys[k]=v});
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:'application/json'}));a.download='flare-night-'+out.exported.slice(0,10)+'.json';a.click();$('#nmsg').textContent='Exported '+Object.keys(out.keys).length+' saved sections.'};
+  $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.keys||o.app!=='flare-campaign')throw new Error('That is not a night file from this program.');
+      if(!confirm('Replace what this device remembers with the file from '+(o.exported||'an unknown date')+'?'))return;
+      Object.entries(o.keys).forEach(([k,v])=>{if(APPKEYS.includes(k))localStorage.setItem(k,v)});location.reload()}catch(err){$('#nmsg').textContent=err.message}};
+  $('#lockdev').onclick=()=>{localStorage.removeItem('flare.dm.keys');sessionStorage.removeItem('flare.dm.keys');navigator.serviceWorker.controller?.postMessage({type:'lock'});location.reload()};
+}
+</script></body></html>

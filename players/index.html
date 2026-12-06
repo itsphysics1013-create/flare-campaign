@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>The Flare · Survey pictures</title>
+<style>
+[hidden]{display:none!important}
+:root{--red:#8C2F1B;--ink:#2b2118;--paper:#f4ead7;--card:#fbf5e8;--line:#cdbb9a;--warn:#a4161a}
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--paper);color:var(--ink);font-size:17px}
+button,input{font:inherit}button{background:var(--red);color:#fff;border:0;border-radius:6px;padding:.5em .9em;cursor:pointer;min-height:44px}
+button.alt{background:#fff;color:var(--red);border:1px solid var(--red)}input{padding:.45em;border:1px solid var(--line);border-radius:6px;min-height:44px}
+h1,h2,h3{color:var(--red);margin:.6em 0 .3em}header{background:var(--red);color:#fff;padding:.5em .8em;display:flex;gap:.6em;align-items:center;position:sticky;top:0;z-index:3}
+header h1{color:#fff;font-size:1.1em;margin:0;flex:1}header button{background:transparent;border:1px solid #ffffff88;min-height:38px}
+main{padding:.8em;max-width:1100px;margin:0 auto}.box{max-width:26em;margin:10vh auto;padding:1.5em;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.2em,1fr));gap:.5em}
+.hex{aspect-ratio:1;border-radius:10px;border:2px solid var(--line);background:#e9dcc3;color:#7b6a52;font-size:1.5em;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;padding:.2em}
+.hex.open{background:var(--card);color:var(--red);border-color:var(--red)}.hex small{font-size:.42em;text-align:center;line-height:1.1}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.7em}figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+figure img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#ddd;cursor:zoom-in}figcaption{padding:.35em .5em;font-size:.9em}
+#full{position:fixed;inset:0;background:#000e;display:flex;align-items:center;justify-content:center;z-index:9;flex-direction:column}#full img{max-width:100%;max-height:88vh}#full p{color:#fff;margin:.4em}
+.msg{color:var(--warn);min-height:1.4em}.muted{color:#6b5d4a;font-size:.92em}
+</style></head><body>
+<div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
+<form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><main id="main"></main></div>
+<div id="full" hidden><img alt=""><p></p></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let PK=null, INDEX=null, HEXKEYS=LS.get('flare.pl.hex',{}), urls=[];
+async function unwrap(pass,kf){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64d(kf.salt),iterations:kf.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(kf.iv)},key,b64d(kf.ct))));
+}
+async function getBlob(root,keys,path){
+  const nk=await crypto.subtle.importKey('raw',b64d(keys.n),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const sig=[...new Uint8Array(await crypto.subtle.sign('HMAC',nk,new TextEncoder().encode(path)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,40);
+  const r=await fetch(root+'v/'+sig.slice(0,2)+'/'+sig.slice(2)+'.bin'); if(!r.ok) throw new Error('Picture not found.');
+  const buf=new Uint8Array(await r.arrayBuffer()), ek=await crypto.subtle.importKey('raw',b64d(keys.k),'AES-GCM',false,['decrypt']);
+  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},ek,buf.slice(12)));
+}
+async function getJson(root,keys,path){return JSON.parse(new TextDecoder().decode(await getBlob(root,keys,path)))}
+function lazy(root,keys){ const io=new IntersectionObserver(es=>es.forEach(async e=>{ if(!e.isIntersecting) return; io.unobserve(e.target); const im=e.target;
+    try{const b=await getBlob(root,keys,im.dataset.f); const u=URL.createObjectURL(new Blob([b],{type:/\.png$/i.test(im.dataset.f)?'image/png':'image/jpeg'})); urls.push(u); im.src=u}catch(err){im.alt='Could not load this picture.'} }),{rootMargin:'300px'});
+  document.querySelectorAll('img[data-f]').forEach(i=>io.observe(i)); }
+function clearUrls(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
+async function start(pk){ PK=pk; INDEX=await getJson('',PK,'index.json'); Object.assign(HEXKEYS,INDEX.open); $('#lock').hidden=true; $('#app').hidden=false; home(); }
+$('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textContent='Opening…';
+  try{const kf=await (await fetch('key.json',{cache:'no-store'})).json(); let pk; try{pk=await unwrap($('#pw').value,kf)}catch(err){$('#msg').textContent='That passcode did not work.';return}
+    LS.set('flare.pl.key',pk); await start(pk)}catch(err){$('#msg').textContent=err.message||String(err)}});
+(async()=>{const k=LS.get('flare.pl.key',null); if(k){try{await start(k)}catch(e){$('#msg').textContent='Enter the passcode again.'}}})();
+function home(){ clearUrls(); $('#title').textContent='The Flare'; try{localStorage.removeItem('flare.pl.names')}catch(e){}
+  $('#main').innerHTML='<p class="muted">Tap a hex. Grey hexes need the word you are given when the company reaches them.</p><div class="grid">'+INDEX.hexes.map(h=>`<button class="hex ${HEXKEYS[h]?'open':''}" data-h="${h}" aria-label="Hex ${h}${HEXKEYS[h]?'':' (locked)'}">${h}</button>`).join('')+'</div>';
+  $('#main').querySelectorAll('.hex').forEach(b=>b.onclick=()=>HEXKEYS[b.dataset.h]?hex(b.dataset.h):ask(b.dataset.h)); }
+function ask(h){ $('#main').innerHTML=`<div class="box"><h2>Hex ${h}</h2><p class="muted">This hex is unexplored. Enter its word.</p><form id="wf"><input id="w" aria-label="Unlock word" style="width:100%" autocapitalize="off" autocomplete="off"><p id="wm" class="msg" role="alert"></p><button>Unlock</button> <button type="button" class="alt" id="back">Back</button></form></div>`;
+  $('#back').onclick=home; $('#w').focus();
+  $('#wf').onsubmit=async e=>{e.preventDefault();$('#wm').textContent='Checking…';try{const kf=await (await fetch('h/'+h+'/k.json')).json();const k=await unwrap($('#w').value.trim().toLowerCase().replace(/\s+/g,'-'),kf);HEXKEYS[h]=k;LS.set('flare.pl.hex',HEXKEYS);hex(h)}catch(err){$('#wm').textContent='That word did not open hex '+h+'.'}}; }
+async function hex(h){ clearUrls(); const root='h/'+h+'/', keys=HEXKEYS[h]; let m; try{m=await getJson(root,keys,'m.json')}catch(e){delete HEXKEYS[h];LS.set('flare.pl.hex',HEXKEYS);return home()}
+  $('#title').textContent='Hex '+h;
+  const fig=(f,cap)=>`<figure><img data-f="${esc(f)}" data-cap="${esc(cap)}" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`;
+  $('#main').innerHTML=m.subs.map(s=>`<h2>${esc(s.id)}</h2>`+(s.imgs.length?`<div class="pics">${s.imgs.map(f=>fig(f,s.id)).join('')}</div>`:'<p class="muted">No pictures here yet.</p>')).join('')
+    +`<h2>Spyglass from hex ${h}</h2>`+(m.spy.length?`<div class="pics">${m.spy.map(s=>fig(s.f,'Seen from '+h+', looking at '+s.to)).join('')}</div>`:'<p class="muted">No spyglass views from this hex.</p>');
+  lazy(root,keys); }
+async function plates(){ clearUrls(); $('#title').textContent='The two alphabets'; $('#main').innerHTML='<div class="pics">'+INDEX.plates.map(p=>`<figure><img data-f="${esc(p.f)}" data-cap="${esc(p.cap)}" alt="${esc(p.cap)}"><figcaption>${esc(p.cap)}</figcaption></figure>`).join('')+'</div>'; lazy('',PK); }
+async function sightings(msg){ clearUrls(); $('#title').textContent='Sightings'; const got=LS.get('flare.pl.sight',[]);
+  $('#main').innerHTML=`<form id="sf" style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center;margin:.5em 0"><input id="sc" aria-label="Sighting code" placeholder="Sighting code" autocapitalize="off" autocomplete="off"><button>Show</button><span id="sm" class="msg" role="alert">${esc(msg||'')}</span></form>`+(got.length?'<div class="pics">'+got.map((g,i)=>g.imgs.map(f=>`<figure><img data-f="${esc(f)}" data-cap="Sighting ${i+1}" alt="Sighting ${i+1}"><figcaption>Sighting ${i+1}</figcaption></figure>`).join('')).join('')+'</div>':'<p class="muted">Nothing sighted yet. Enter a code when you are given one.</p>');
+  lazy('',PK);
+  $('#sf').onsubmit=async e=>{e.preventDefault();const code=$('#sc').value.trim().toLowerCase().replace(/\s+/g,'-');if(!code)return;if(got.some(g=>g.c===code))return sightings('Already shown.');
+    try{const j=await getJson('',PK,'cr/'+code+'.json');got.push({c:code,imgs:j.imgs});LS.set('flare.pl.sight',got);sightings()}catch(err){$('#sm').textContent='That code did not match anything.'}}; }
+$('#sight').onclick=()=>sightings();
+$('#home').onclick=home; $('#plates').onclick=plates;
+$('#mw').onclick=()=>{ $('#main').innerHTML=`<div class="box"><h2>Master word</h2><p class="muted">Opens every hex on this device.</p><form id="mf"><input id="m" aria-label="Master word" style="width:100%" autocapitalize="off" autocomplete="off"><p id="mm" class="msg" role="alert"></p><button>Unlock all</button></form></div>`;
+  $('#mf').onsubmit=async e=>{e.preventDefault();$('#mm').textContent='Checking…';try{const all=await unwrap($('#m').value.trim().toLowerCase().replace(/\s+/g,'-'),await (await fetch('master.json')).json());Object.assign(HEXKEYS,all);LS.set('flare.pl.hex',HEXKEYS);home()}catch(err){$('#mm').textContent='That word did not work.'}}; };
+document.addEventListener('click',e=>{const im=e.target.closest('figure img'); if(im&&im.src){$('#full img').src=im.src;$('#full p').textContent=im.dataset.cap||'';$('#full').hidden=false} else if(e.target.closest('#full')) $('#full').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#full').hidden=true});
+</script></body></html>
