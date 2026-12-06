@@ -18,10 +18,11 @@ figure img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top;disp
 #full{position:fixed;inset:0;background:#000e;display:flex;align-items:center;justify-content:center;z-index:9;flex-direction:column}#full img{max-width:100%;max-height:88vh}#full p{color:#fff;margin:.4em}
 #ibar{background:#2b2118;color:#fff;padding:.45em .8em;cursor:pointer;position:sticky;top:3.2em;z-index:2}#ibar b{color:#ffd9a8}.ord{list-style:none;padding:0;max-width:30em}.ord li{padding:.55em .7em;border:1px solid var(--line);border-radius:8px;margin:.3em 0;background:var(--card);display:flex;justify-content:space-between}.ord li.cur{background:var(--red);color:#fff;font-weight:bold}.ord li.down{opacity:.4;text-decoration:line-through}
 .msg{color:var(--warn);min-height:1.4em}.muted{color:#6b5d4a;font-size:.92em}
-</style></head><body>
+label.f{display:block;margin:.4em 0}label.f input{width:100%}.chk{list-style:none;padding:0}.chk li{padding:.4em .6em;border-left:4px solid var(--line);margin:.3em 0;background:var(--card)}.chk li.fix{border-color:var(--warn)}.chk li.ok{border-color:#2f6b3a}.chk li.check{border-color:#b7791f}
+</style><script src="../sheet.js"></script></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
-<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
 <div id="full" hidden><img alt=""><p></p></div>
 <script>
 'use strict';
@@ -93,6 +94,31 @@ async function people(msg){ VIEW='people'; clearUrls(); $('#title').textContent=
   $('#pf').onsubmit=async e=>{e.preventDefault();const code=$('#pc').value.trim().toLowerCase().replace(/\s+/g,'-');if(!code)return;if(got.some(g=>g.c===code))return people('Already added.');
     try{const j=await getJson('',PK,'np/'+code+'.json');got.push({c:code,name:j.name,imgs:j.imgs});LS.set('flare.pl.people',got);people()}catch(err){$('#pm').textContent='That code did not match anyone.'}}; }
 $('#people').onclick=()=>people();
+// ---------- my character sheet ----------
+let sendQ=Promise.resolve();
+async function sendUp(msg){ const key=await crypto.subtle.importKey('raw',b64d(INDEX.relay.k),'AES-GCM',false,['encrypt']), iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(msg)))), body=new Uint8Array(12+ct.length); body.set(iv); body.set(ct,12);
+  let bin=''; body.forEach(b=>bin+=String.fromCharCode(b));
+  return sendQ=sendQ.then(async()=>{ const r=await fetch(relayBase()+'/'+INDEX.relay.topic,{method:'POST',body:btoa(bin)}); if(!r.ok) throw new Error('relay '+r.status); await new Promise(r=>setTimeout(r,1300)); }); }
+async function sheetView(msg){ VIEW='sheet'; clearUrls(); $('#title').textContent='My sheet'; const M=LS.get('flare.pl.sheet',null);
+  if(!M){ $('#main').innerHTML=`<div class="box"><h2>My character sheet</h2><p class="muted">In D&amp;D Beyond open your character, choose Export to PDF, then pick that file here. The file stays on this device; the numbers go to the DM.</p><input type="file" id="sf2" accept="application/pdf,.pdf" aria-label="Character sheet PDF"><p id="sm2" class="msg" role="alert">${esc(msg||'')}</p></div>`;
+    $('#sf2').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; $('#sm2').textContent='Reading…'; try{ const bytes=new Uint8Array(await f.arrayBuffer()), fields=await FlareSheet.parse(bytes), st=FlareSheet.stats(fields); await FlareSheet.putFile('mine',new Blob([bytes],{type:'application/pdf'})); LS.set('flare.pl.sheet',{st,fields,sent:null}); sheetView() }catch(err){ $('#sm2').textContent=err.message||String(err) } }; return; }
+  const st=M.st, ch=FlareSheet.checks(st), F=(id,lab,val,type)=>`<label class="f">${lab}<input id="${id}" ${type==='n'?'type="number"':''} value="${esc(val??'')}"></label>`;
+  $('#main').innerHTML=`<div class="box" style="max-width:34em;margin:1em auto"><h2>${esc(st.name||'My character')}</h2>
+    ${F('s_name','Character name',st.name)}${F('s_player','Player',st.player)}${F('s_class','Class and level',st.classText)}${F('s_lvl','Total level',st.level,'n')}${F('s_hp','Maximum hit points',st.maxhp,'n')}${F('s_ac','Armor Class',st.ac,'n')}${F('s_pp','Passive Perception',st.pp,'n')}
+    <h3>This table's rules</h3><ul class="chk">${ch.map(c=>`<li class="${c.lvl}">${esc(c.t)}</li>`).join('')}</ul>
+    <p id="sm3" class="msg" role="status">${esc(msg||(M.sent?'Sent to the DM '+new Date(M.sent).toLocaleString():'Not sent to the DM yet.'))}</p>
+    <button id="s_send">Send to the DM</button> <button class="alt" id="s_open">Open my sheet</button> <button class="alt" id="s_rep">Replace</button>
+    <details style="margin-top:1em"><summary>Everything read from the sheet (${Object.keys(M.fields).length} boxes)</summary><table>${Object.entries(M.fields).map(([k,v])=>`<tr><td class="muted" style="vertical-align:top;padding-right:.6em">${esc(k)}</td><td style="white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}</table></details></div>`;
+  const upd=()=>{ st.name=$('#s_name').value.trim(); st.player=$('#s_player').value.trim(); st.classText=$('#s_class').value.trim(); st.level=+$('#s_lvl').value||1; st.maxhp=$('#s_hp').value===''?null:+$('#s_hp').value; st.ac=$('#s_ac').value===''?null:+$('#s_ac').value; st.pp=$('#s_pp').value===''?null:+$('#s_pp').value; LS.set('flare.pl.sheet',M) };
+  $('#main').querySelectorAll('input').forEach(i=>i.onchange=upd);
+  $('#s_open').onclick=async()=>{ const b=await FlareSheet.getFile('mine'); if(!b){$('#sm3').textContent='The file is no longer on this device. Use Replace to add it again.';return} window.open(URL.createObjectURL(b),'_blank') };
+  $('#s_rep').onclick=async()=>{ if(!confirm('Remove this sheet from this device and choose another?')) return; await FlareSheet.delFile('mine'); try{localStorage.removeItem('flare.pl.sheet')}catch(e){} sheetView() };
+  $('#s_send').onclick=async()=>{ upd(); if(!st.name){$('#sm3').textContent='Enter the character name first.';return} $('#sm3').textContent='Sending…';
+    try{ const data=JSON.stringify({st,fields:M.fields}), size=1800, n=Math.ceil(data.length/size), id=Math.random().toString(36).slice(2,10);
+      for(let i=0;i<n;i++){ $('#sm3').textContent='Sending part '+(i+1)+' of '+n+'…'; await sendUp({t:'sheet',id,i,n,d:data.slice(i*size,(i+1)*size)}) }
+      M.sent=Date.now(); LS.set('flare.pl.sheet',M); $('#sm3').textContent='Sent to the DM.' }catch(err){ $('#sm3').textContent='Could not reach the DM. Check the connection and try again.' } }; }
+$('#mysheet').onclick=()=>sheetView();
 $('#home').onclick=home; $('#plates').onclick=plates;
 $('#mw').onclick=()=>{ $('#main').innerHTML=`<div class="box"><h2>Master word</h2><p class="muted">Opens every hex on this device.</p><form id="mf"><input id="m" aria-label="Master word" style="width:100%" autocapitalize="off" autocomplete="off"><p id="mm" class="msg" role="alert"></p><button>Unlock all</button></form></div>`;
   $('#mf').onsubmit=async e=>{e.preventDefault();$('#mm').textContent='Checking…';try{const all=await unwrap($('#m').value.trim().toLowerCase().replace(/\s+/g,'-'),await (await fetch('master.json')).json());Object.assign(HEXKEYS,all);LS.set('flare.pl.hex',HEXKEYS);home()}catch(err){$('#mm').textContent='That word did not work.'}}; };

@@ -20,7 +20,8 @@ td,th{border-bottom:1px solid var(--line);padding:.35em .4em;text-align:left;ver
 .tag{display:inline-block;border-radius:4px;padding:0 .4em;font-size:.85em;border:1px solid var(--line);background:#fff}
 .tag.s{border-color:#b7791f;color:#8a5a00}.warn{color:var(--warn);font-weight:bold}.ok{color:var(--ok);font-weight:bold}.muted{color:#6b5d4a;font-size:.92em}
 .big{font-size:1.5em;color:var(--red)}@media print{nav,#lock,button,.noprint{display:none!important}body{background:#fff}}
-</style></head><body>
+.chk{list-style:none;padding:0}.chk li{padding:.35em .6em;border-left:4px solid var(--line);margin:.25em 0;background:#fff}.chk li.fix{border-color:var(--warn)}.chk li.ok{border-color:var(--ok)}.chk li.check{border-color:#b7791f}
+</style><script src="../sheet.js"></script></head><body>
 <div id="lock"><h1>Table book</h1><p class="muted">Enter the passcode.</p>
 <form id="f"><input type="password" id="pw" autocomplete="current-password" aria-label="Passcode" autofocus>
 <label class="muted"><input type="checkbox" id="rem" style="min-height:0"> Remember on this device</label>
@@ -32,7 +33,7 @@ const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let KEYS=null, D=null;
-const SKEY='flare.shell.v1', APPKEYS=['flare.shell.v1','trebaz.watchbook.v1','eberron-encounter-planner-v1','tsPre'];
+const SKEY='flare.shell.v1', APPKEYS=['flare.shell.v1','flare.sheets.v1','trebaz.watchbook.v1','eberron-encounter-planner-v1','tsPre'];
 let S=Object.assign({party:[],loc:'TS-14-01',pull:[],tomb:{},given:{},last:null},store.get(SKEY,{}));
 const save=()=>store.set(SKEY,S);
 
@@ -54,7 +55,7 @@ async function startWorker(){
 async function openBook(keys){
   KEYS=keys; await startWorker();
   const r=await fetch('shell.json',{cache:'no-store'}); if(!r.ok) throw new Error('Could not load the campaign data ('+r.status+').');
-  D=await r.json(); $('#lock').hidden=true; $('#app').hidden=false; buildNav(); show('tonight');
+  D=await r.json(); listenUp(); $('#lock').hidden=true; $('#app').hidden=false; buildNav(); show('tonight');
 }
 $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textContent='Opening…';
   try{const kf=await (await fetch('key.json',{cache:'no-store'})).json(); let keys;
@@ -65,7 +66,7 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textCon
 (async()=>{const k=store.get('flare.dm.keys',null)||JSON.parse(sessionStorage.getItem('flare.dm.keys')||'null');
   if(k){try{$('#msg').textContent='Opening…';await openBook(k)}catch(e){$('#msg').textContent=e.message||String(e)}}})();
 
-const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['init','Initiative'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
+const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['init','Initiative'],['sheets','Sheets'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
 const FRAMES={island:'app/island/index.html',regalport:'app/regalport/index.html',planner:'app/planner/index.html',figures:'app/figures/index.html'};
 function buildNav(){ $('#nav').innerHTML=TABS.map(([id,t])=>`<button data-t="${id}">${t}</button>`).join('');
   $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)}); }
@@ -75,7 +76,7 @@ function show(id){
   if(FRAMES[id]){ $('#main').hidden=true; let f=document.getElementById('fr-'+id);
     if(!f){f=document.createElement('iframe');f.id='fr-'+id;f.className='frame';f.title=id;f.src=FRAMES[id];document.body.appendChild(f)}
     f.style.top=$('#nav').getBoundingClientRect().height+'px'; f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'; f.hidden=false; return; }
-  $('#main').hidden=false; ({tonight:vTonight,init:vInit,npcs:vNpcs,tomb:vTomb,players:vPlayers,night:vNight}[id])();
+  $('#main').hidden=false; ({tonight:vTonight,init:vInit,sheets:vSheets,npcs:vNpcs,tomb:vTomb,players:vPlayers,night:vNight}[id])();
 }
 addEventListener('resize',()=>document.querySelectorAll('iframe.frame').forEach(f=>{f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'}));
 
@@ -307,6 +308,34 @@ function vInit(){ const I=S.init;
   $('#main').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const cur=activeList()[I.turn]?.id; I.list=I.list.filter(x=>x.id!==+b.dataset.rm); const i=activeList().findIndex(x=>x.id===cur); I.turn=i>=0?i:Math.min(I.turn,Math.max(0,activeList().length-1)); re()});
   $('#main').querySelectorAll('[data-rev]').forEach(c=>c.onchange=()=>{I.reveal[c.dataset.rev]=c.checked; re()});
   $('#iadd').onsubmit=e=>{e.preventDefault(); const hp=+$('#iah').value||0, id=Math.max(0,...I.list.map(x=>x.id))+1, nm=$('#ian').value.trim(), ini=$('#iai').value===''?null:+$('#iai').value; I.list.push(hp?{id,n:nm,base:nm,k:'foe',init:ini,hp,max:hp,ac:null,wave:0}:{id,n:nm,k:'pc',init:ini}); sortInit(); re()};
+}
+// ---------- Character sheets ----------
+const SHK='flare.sheets.v1'; const sheets=()=>store.get(SHK,{}); const parts={};
+function applySheet(st,fields,src){ if(!st||!st.name) return; const all=sheets(); all[st.name]={st,fields,at:new Date().toISOString(),src}; store.set(SHK,all);
+  let p=S.party.find(q=>q.name.toLowerCase()===st.name.toLowerCase()); if(!p){ p={name:st.name,player:st.player||'',lvl:st.level||1,on:true}; S.party.push(p) }
+  if(st.player) p.player=st.player; p.lvl=st.level||p.lvl; if(st.maxhp){ const was=p.max||0; p.max=st.maxhp; if(p.hp==null||p.hp>=was) p.hp=st.maxhp } p.ac=st.ac; p.pp=st.pp; p.cls=st.classText;
+  logEv('Character sheet '+(src==='player'?'received from a player':'uploaded')+': '+st.name+' ('+(st.classText||'class not read')+')'); save(); if(!$('#main').hidden&&document.querySelector('#nav button.on')?.dataset.t==='sheets') vSheets(); }
+async function onUp(b64s){ let m; try{ const buf=b64d(b64s), key=await crypto.subtle.importKey('raw',b64d(D.relay.k),'AES-GCM',false,['decrypt']); m=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)))) }catch(e){return}
+  if(m.t!=='sheet') return; const done=store.get('flare.sheets.seen',[]); if(done.includes(m.id)) return; const P=parts[m.id]=parts[m.id]||[]; P[m.i]=m.d;
+  if(P.filter(x=>x!=null).length===m.n){ try{const o=JSON.parse(P.join('')); applySheet(o.st,o.fields,'player')}catch(e){} done.push(m.id); store.set('flare.sheets.seen',done.slice(-200)); delete parts[m.id]; } }
+async function listenUp(){ const url=relayBase()+'/'+D.relay.topic;
+  try{ const r=await fetch(url+'/json?poll=1&since=10h'); if(r.ok) for(const l of (await r.text()).split('\n').filter(Boolean)){ try{const j=JSON.parse(l); if(j.event==='message') await onUp(j.message)}catch(e){} } }catch(e){}
+  try{ const es=new EventSource(url+'/sse'); es.onmessage=ev=>{ try{const j=JSON.parse(ev.data); if(!j.event||j.event==='message') onUp(j.message)}catch(e){} } }catch(e){} }
+function vSheets(msg){ const all=sheets(), names=Object.keys(all).sort();
+  $('#main').innerHTML=`<div class="card"><h2>Character sheets</h2><p>Players upload their D&amp;D Beyond PDF under "My sheet" on the player site and press Send; it arrives here and fills the party list. You can also add or replace a sheet yourself.</p>
+    <label>Upload a D&amp;D Beyond PDF <input type="file" id="shf" accept="application/pdf,.pdf"></label><p id="shm" class="muted" role="status">${esc(msg||'')}</p></div>`+
+  (names.length?names.map(n=>{const A=all[n], st=A.st, ch=FlareSheet.checks(st), m=a=>st.ab[a].mod==null?'':(st.ab[a].mod>=0?'+':'')+st.ab[a].mod;
+    return `<div class="card"><h2>${esc(st.name)} <span class="muted">${esc(st.classText||'')} · ${esc(st.species||'')} · ${esc(st.player||'')}</span></h2>
+    <p><b>Level ${st.level}</b> · HP ${st.maxhp??'not read'} · AC ${st.ac??'not read'} · Passive Perception ${st.pp??'not read'} · Initiative on sheet ${st.init??'not read'} · Speed ${esc(st.speed||'')}</p>
+    <table><thead><tr>${['str','dex','con','int','wis','cha'].map(a=>`<th>${a.toUpperCase()}</th>`).join('')}</tr></thead><tbody><tr>${['str','dex','con','int','wis','cha'].map(a=>`<td>${st.ab[a].score??''} (${m(a)})</td>`).join('')}</tr></tbody></table>
+    <h3>House rules check</h3><ul class="chk">${ch.map(c=>`<li class="${c.lvl}">${esc(c.t)}</li>`).join('')}</ul>
+    <div class="row">${ch.find(c=>c.k==='hp'&&c.want)?`<button class="alt small" data-usehp="${esc(n)}" data-v="${ch.find(c=>c.k==='hp').want}">Use ${ch.find(c=>c.k==='hp').want} hit points in the trackers</button>`:''}<button class="alt small" data-pdf="${esc(n)}">Open the PDF</button><button class="alt small" data-rmsh="${esc(n)}">Remove this sheet</button></div>
+    <p class="muted">${A.src==='player'?'Sent by the player':'Uploaded here'} · ${new Date(A.at).toLocaleString()}</p>
+    <details><summary>Everything read from the sheet (${Object.keys(A.fields||{}).length} boxes)</summary><table>${Object.entries(A.fields||{}).map(([k,v])=>`<tr><td class="muted">${esc(k)}</td><td style="white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}</table></details></div>`}).join(''):'<div class="card"><p class="muted">No sheets yet.</p></div>');
+  $('#shf').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; $('#shm').textContent='Reading…'; try{ const bytes=new Uint8Array(await f.arrayBuffer()), fields=await FlareSheet.parse(bytes), st=FlareSheet.stats(fields); if(!st.name) st.name=prompt('The character name could not be read. Type it:')||''; if(!st.name) throw new Error('No character name.'); await FlareSheet.putFile('dm:'+st.name,new Blob([bytes],{type:'application/pdf'})); applySheet(st,fields,'dm'); vSheets('Added '+st.name+'.') }catch(err){ $('#shm').textContent=err.message||String(err) } };
+  $('#main').querySelectorAll('[data-pdf]').forEach(b=>b.onclick=async()=>{ const f=await FlareSheet.getFile('dm:'+b.dataset.pdf); if(!f){ $('#shm').textContent='The PDF for '+b.dataset.pdf+' is not on this device. A sheet sent by a player arrives as its contents only; upload the PDF here to keep the file too.'; scrollTo(0,0); return } window.open(URL.createObjectURL(f),'_blank') });
+  $('#main').querySelectorAll('[data-rmsh]').forEach(b=>b.onclick=async()=>{ if(!confirm('Remove the sheet for '+b.dataset.rmsh+'? The character stays in the party list.')) return; const a=sheets(); delete a[b.dataset.rmsh]; store.set(SHK,a); await FlareSheet.delFile('dm:'+b.dataset.rmsh); vSheets() });
+  $('#main').querySelectorAll('[data-usehp]').forEach(b=>b.onclick=()=>{ const p=S.party.find(q=>q.name===b.dataset.usehp); if(p){ p.max=+b.dataset.v; p.hp=p.max; save(); $('#shm').textContent=p.name+' now has '+p.max+' hit points in the trackers.'; scrollTo(0,0) } });
 }
 // ---------- NPCs ----------
 function vNpcs(){ S.known=S.known||{}; const groups={}; D.npcs.forEach(n=>(groups[n.where]=groups[n.where]||[]).push(n));
