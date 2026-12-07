@@ -23,7 +23,7 @@ label.f{display:block;margin:.4em 0}label.f input{width:100%}.chk{list-style:non
 </style><script src="../sheet.js"></script></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
-<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">All hexes</button><button id="prepb" hidden>Prepare</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
 <div id="askbox" hidden role="dialog" aria-modal="true" aria-labelledby="askt"><div><p id="askt"></p><div id="askb"></div></div></div><div id="toast" hidden role="status"></div><div id="full" hidden><img alt=""><p></p></div>
 <script>
 'use strict';
@@ -59,6 +59,8 @@ async function handle(m,live){
     $('#askb').innerHTML=can?m.opts.map(o=>`<button data-ans="${esc(o)}">${esc(o)}</button>`).join(''):'<button class="alt" data-ans="">Close</button>'; $('#askbox').hidden=false;
     $('#askb').querySelectorAll('button').forEach(b=>b.onclick=async()=>{ $('#askbox').hidden=true; setTimeout(nextNote,50); if(b.dataset.ans){ try{await sendUp({t:'ans',id:m.id,v:b.dataset.ans,by:mine})}catch(e){ toast('Could not reach the DM. Tell them your answer.') } } }); }
   else if(m.t==='ans'&&live){ if(!document.getElementById('nok')){ $('#askbox').hidden=true; nextNote() } }
+  else if(m.t==='prep'){ const P=LS.get('flare.pl.prep',{}); P[m.n]={max:m.max,list:m.list,always:m.always||[],sel:m.sel||[],lock:!!m.lock,day:m.day}; LS.set('flare.pl.prep',P); $('#prepb').hidden=false; if(VIEW==='prep') prepView(); }
+  else if(m.t==='prepset'){ const P=LS.get('flare.pl.prep',{}); if(P[m.n]){ P[m.n].sel=m.sel||[]; P[m.n].lock=!!m.lock; LS.set('flare.pl.prep',P); if(VIEW==='prep'&&!prepBusy) prepView(); } }
   else if(m.t==='note'&&live){ NQ.push(m.text); nextNote() }
   else if(m.t==='cre'){ const got=LS.get('flare.pl.sight',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'cr/'+m.c+'.json'); got.push({c:m.c,imgs:j.imgs}); LS.set('flare.pl.sight',got)}catch(e){return} } if(live) sightings('New sighting.'); }
   else if(m.t==='npc'){ const got=LS.get('flare.pl.people',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'np/'+m.c+'.json'); got.push({c:m.c,name:j.name,imgs:j.imgs}); LS.set('flare.pl.people',got)}catch(e){return} } if(live) people('Someone new.'); }
@@ -129,6 +131,14 @@ async function sheetView(msg){ VIEW='sheet'; clearUrls(); $('#title').textConten
       for(let i=0;i<n;i++){ $('#sm3').textContent='Sending part '+(i+1)+' of '+n+'…'; await sendUp({t:'sheet',id,i,n,d:data.slice(i*size,(i+1)*size)}) }
       M.sent=Date.now(); LS.set('flare.pl.sheet',M); $('#sm3').textContent='Sent to the DM.' }catch(err){ $('#sm3').textContent='Could not reach the DM. Check the connection and try again.' } }; }
 $('#mysheet').onclick=()=>sheetView();
+// ---------- prepared spells for the day ----------
+let prepBusy=false, prepT={};
+function prepView(){ VIEW='prep'; clearUrls(); $('#title').textContent='Prepare spells'; const P=LS.get('flare.pl.prep',{}), names=Object.keys(P);
+  $('#main').innerHTML=names.length?'<p class="muted">Choose today\'s spells for each character, then lock them in. Anyone at the table can choose for any character. Once locked, only the DM can unlock.</p>'+names.map(n=>{const c=P[n];return `<div class="box" style="max-width:34em;margin:1em auto"><h2>${esc(n)}</h2><p><b data-cnt="${esc(n)}">${c.sel.length}</b> of ${c.max} chosen ${c.lock?'· <b>Locked in</b>':''}</p>${c.always.length?`<p class="muted">Always ready: ${c.always.map(esc).join(', ')}</p>`:''}<div>${c.list.map(sp=>`<label style="display:block;padding:.35em 0"><input type="checkbox" data-pc="${esc(n)}" value="${esc(sp)}" ${c.sel.includes(sp)?'checked':''} ${c.lock?'disabled':''} style="min-height:0;width:1.3em;height:1.3em"> ${esc(sp)}</label>`).join('')}</div>${c.lock?'':`<button data-plock="${esc(n)}">Lock in for the day</button> <span class="msg" data-pm="${esc(n)}" role="status"></span>`}</div>`}).join(''):'<p class="muted">Nothing to prepare yet. The DM opens this after a Good Rest.</p>';
+  const send=(n,lock)=>{ const P2=LS.get('flare.pl.prep',{}), c=P2[n]; clearTimeout(prepT[n]); prepT[n]=setTimeout(async()=>{ try{ await sendUp({t:'prepset',n,sel:c.sel,lock:!!lock}) }catch(e){ toast('Could not reach the DM. Check the connection.') } prepBusy=false },lock?0:1200) };
+  $('#main').querySelectorAll('[data-pc]').forEach(cb=>cb.onchange=()=>{ const n=cb.dataset.pc, P2=LS.get('flare.pl.prep',{}), c=P2[n]; if(cb.checked){ if(c.sel.length>=c.max){ cb.checked=false; const m=$('#main').querySelector('[data-pm="'+CSS.escape(n)+'"]'); if(m) m.textContent='That is the most '+n+' can prepare ('+c.max+'). Untick one first.'; return } c.sel.push(cb.value) } else c.sel=c.sel.filter(x=>x!==cb.value); LS.set('flare.pl.prep',P2); $('#main').querySelector('[data-cnt="'+CSS.escape(n)+'"]').textContent=c.sel.length; prepBusy=true; send(n,false) });
+  $('#main').querySelectorAll('[data-plock]').forEach(b=>b.onclick=()=>{ const n=b.dataset.plock, P2=LS.get('flare.pl.prep',{}), c=P2[n]; if(!confirm('Lock in '+c.sel.length+' of '+c.max+' spells for '+n+'? Only the DM can unlock.')) return; c.lock=true; LS.set('flare.pl.prep',P2); send(n,true); prepView() }); }
+$('#prepb').onclick=()=>prepView(); if(Object.keys(LS.get('flare.pl.prep',{})).length) $('#prepb').hidden=false;
 // ---------- spells ----------
 let SPELLS=null;
 async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent='Rules and spells'; $('#main').innerHTML='<p class="muted">Loading…</p>';
