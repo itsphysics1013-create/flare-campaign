@@ -102,7 +102,7 @@ const TGT={asis:'As written (no scaling)',low:'Low',mod:'Moderate',high:'High'};
 function scale(groups,enc,cat){
   const g=groups.map(x=>({...x,was:x.n})), pcs=present().length, t=S.target||'mod', notes=[];
   if(t==='asis'||!pcs) return {g,notes,changed:false};
-  const b=budget(), band={low:[b[0]*0.5,b[0]],mod:[b[0],b[1]],high:[b[1],b[2]]}[t], xpOf=x=>(D.creatures[x.name]?.xp||200)*(x.hard?2:1);
+  const b=budget(), band={low:[b[0]*0.5,b[0]],mod:[b[0],b[1]],high:[b[1],b[2]]}[t], xpOf=x=>gstat(x).xp*(x.hard?2:1);
   const tot=()=>g.reduce((a,x)=>a+xpOf(x)*x.n,0), foes=()=>g.reduce((a,x)=>a+x.n,0), cap=Math.max(pcs*2,4);
   let guard=0;
   while(tot()>band[1]&&guard++<200){const c=g.filter(x=>x.n>1).sort((a,b)=>xpOf(b)-xpOf(a))[0]; if(!c)break; c.n--}
@@ -120,10 +120,11 @@ function scale(groups,enc,cat){
 }
 // one place for a combatant's numbers. Named NPCs grow with the party so they are never the weaker side.
 function crNum(c){ c=String(c??1); if(c.includes('/')){const [a,b]=c.split('/');return a/b} return +c||1 }
-function gstat(g){ const c=(D.cards&&D.cards[g.name])||D.creatures[g.name]||{}; let hp=g.hp||c.hp||10, ac=g.ac||c.ac||null, xp=g.xp||c.xp||200, note=''; const cr=crNum(c.cr);
-  if(S.grow!==false&&(D.named||[]).includes(g.name)&&present().length){ const tgt=Math.min(16,partyLevel()+2); if(cr<tgt){ const st=Math.round(tgt-cr); hp=Math.round(hp*(1+0.2*st)); if(ac) ac+=Math.min(3,Math.floor(st/3)); xp=D.xpcr[String(tgt)]||xp;
-    note=g.name+' has grown with the party: treated as CR '+tgt+' (written CR '+c.cr+'), '+hp+' hit points'+(ac?', AC '+ac:'')+'. Add +'+Math.ceil(st/2)+' to its attack rolls, save DCs and damage.' } }
-  return {hp,ac,xp,ini:c.ini||0,note,gb:note?Math.ceil(Math.round(Math.min(16,partyLevel()+2)-cr)/2):0,named:(D.named||[]).includes(g.name)} }
+function gstat(g){ const c=(D.cards&&D.cards[g.name])||D.creatures[g.name]||{}; let hp=g.hp||c.hp||10, ac=g.ac||c.ac||null, xp=g.xp||c.xp||200, note='', gb=0; const cr=crNum(c.cr), named=(D.named||[]).includes(g.name), troop=(D.troops||[]).includes(g.name);
+  const on=named?S.grow!==false:troop?S.growT!==false:false;
+  if(on&&present().length){ const tgt=Math.min(16,named?partyLevel()+2:Math.round(partyLevel()*0.75)); if(cr<tgt){ const st=Math.round(tgt-cr); hp=Math.round(hp*(1+0.2*st)); if(ac) ac+=Math.min(3,Math.floor(st/3)); xp=D.xpcr[String(tgt)]||xp; gb=Math.ceil(st/2);
+    note=g.name+' has grown with the party: treated as CR '+tgt+' (written CR '+c.cr+'), '+hp+' hit points'+(ac?', AC '+ac:'')+'. +'+gb+' to its attack rolls, save DCs and damage (the attack roller adds this).' } }
+  return {hp,ac,xp,ini:c.ini||0,note,gb,named} }
 function scaled(L){ return L.fixed&&!L.rescale ? {g:L.groups.map(x=>({...x,was:x.n})),notes:[],changed:false} : scale(L.groups,D.enc[L.loc.slice(0,5)],L.row.cat) }
 function minis(groups){ return groups.map(g=>{ let need=g.n; const picks=[]; for(const f of (D.creatures[g.name]?.figs||[])){ if(need<=0) break; const use=Math.min(need,f.q); picks.push({...f,use}); need-=use; } return {...g,picks,short:need}; }); }
 function subName(id){for(const h of D.hexes){const s=h.subs.find(s=>s.id===id);if(s)return s.name}return id}
@@ -136,6 +137,7 @@ function vTonight(){
     <p class="muted">${esc(enc?enc.terrain:'')} · ${esc(subName(S.loc))}</p>
     <p><label>Scale encounters to: <select id="tgt" aria-label="Target difficulty">${Object.entries(TGT).map(([k,v])=>`<option value="${k}"${(S.target||'mod')===k?' selected':''}>${v}</option>`).join('')}</select></label> <span class="muted">Uses the levels of the characters ticked as here.</span></p>
     <p><label><input type="checkbox" id="grow" ${S.grow!==false?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Named NPCs grow with the party <span class="muted">(never weaker than CR = party level + 2, so they can survive to be used again)</span></label></p>
+    <p><label><input type="checkbox" id="growt" ${S.growT!==false?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Night Axe and Bloodsail fighters grow with the party <span class="muted">(never weaker than CR = three quarters of party level; imps, combustarinos and youths stay as written)</span></label></p>
     <div class="row"><button id="roll">Roll this hex's table (3d6)</button><select id="pick" aria-label="Pick a row"><option value="">or pick a row…</option>${enc?Object.entries(enc.rows).map(([k,r])=>`<option value="${k}">${k} · ${esc(r.who)} ${esc(r.num)} · ${esc(r.mot)}</option>`).join(''):''}</select></div>
     <div id="res"></div></div>
   <div class="card"><h2>Keyed sites here</h2><div id="sitehere"></div></div>
@@ -152,7 +154,7 @@ function vTonight(){
   $('#main').querySelectorAll('[data-pac]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.pac].ac=+c.value||null; save()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
-  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; }
+  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; } { const gt=$('#growt'); if(gt) gt.onchange=e=>{S.growT=e.target.checked;save();renderRes()}; }
 }
 function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
