@@ -130,10 +130,11 @@ function vTonight(){
     <p><label>Scale encounters to: <select id="tgt" aria-label="Target difficulty">${Object.entries(TGT).map(([k,v])=>`<option value="${k}"${(S.target||'mod')===k?' selected':''}>${v}</option>`).join('')}</select></label> <span class="muted">Uses the levels of the characters ticked as here.</span></p>
     <div class="row"><button id="roll">Roll this hex's table (3d6)</button><select id="pick" aria-label="Pick a row"><option value="">or pick a row…</option>${enc?Object.entries(enc.rows).map(([k,r])=>`<option value="${k}">${k} · ${esc(r.who)} ${esc(r.num)} · ${esc(r.mot)}</option>`).join(''):''}</select></div>
     <div id="res"></div></div>
+  <div class="card"><h2>Obstacle (no fight)</h2><div id="obst"></div></div>
   <div class="card"><h2>Behind-the-screen rolls</h2><div id="secret"></div></div>
   <div class="card"><h2>Two factions clash</h2><div id="clash"></div></div>
   <div class="card"><h2>Tonight's pull list</h2><div id="pull"></div></div>`;
-  $('#loc').onchange=e=>{S.loc=e.target.value;S.last=null;save();vTonight()};
+  $('#loc').onchange=e=>{S.loc=e.target.value;S.last=null;save();push({t:'loc',h:S.loc.slice(3,5)});logEv('Party location set to '+S.loc);vTonight()};
   $('#addpc').onsubmit=e=>{e.preventDefault();S.party.push({name:$('#pcn').value.trim(),player:$('#pcp').value.trim(),lvl:+$('#pcl').value||1,max:+$('#pch').value||0,hp:+$('#pch').value||0,ac:+$('#pca').value||null,on:true});save();vTonight()};
   $('#main').querySelectorAll('[data-on]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.on].on=c.checked;save();renderRes()});
   $('#main').querySelectorAll('[data-lvl]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.lvl].lvl=+c.value||1;save();renderRes()});
@@ -141,7 +142,7 @@ function vTonight(){
   $('#main').querySelectorAll('[data-pac]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.pac].ac=+c.value||null; save()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
-  renderRes(); renderPull(); renderClash(); renderSecret();
+  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst();
 }
 function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
@@ -171,6 +172,21 @@ function renderPull(){ const el=$('#pull'); if(!el) return; const agg={}; S.pull
   const c=$('#clrpull'); if(c) c.onclick=()=>{if(confirm('Clear tonight\'s pull list?')){S.pull=[];save();renderPull()}};
 }
 
+// ---------- Obstacles: hazards, traps, chases and the like, to wear the party down between fights ----------
+function renderObst(){ const el=$('#obst'); if(!el) return; const kinds=['any','hazard','trap','exploration','chase','social','puzzle'], O=S.obst, terr=D.gterr[D.enc[S.loc.slice(0,5)]?.terrain]||'jungle';
+  const ps=present(), L=ps.length?Math.round(ps.reduce((a,p)=>a+(+p.lvl||1),0)/ps.length):1, dc=12+Math.floor(L/4), fill=t=>String(t||'').replace(/\{dc\}/g,dc).replace(/\{dcE\}/g,dc-3).replace(/\{dcH\}/g,dc+3).replace(/\{half\}/g,Math.max(1,Math.ceil(L/2))+'d6').replace(/\{dmg\}/g,Math.max(2,L+1)+'d6').replace(/\{lvl\}/g,L).replace(/\{(\w+)\}/g,'$1');
+  const q=O?D.nclib.find(x=>x.id===O.id):null;
+  el.innerHTML=`<p class="muted">Something that costs the party time, hit points or spells without a fight: a broken span, bad air, a river in spate. Chosen to suit this hex's ground (${esc(terr)}) and not repeated until the list runs out.</p>
+   <div class="row"><select id="okind" aria-label="Kind">${kinds.map(k=>`<option value="${k}"${(S.obstKind||'any')===k?' selected':''}>${k==='any'?'Any kind':k.charAt(0).toUpperCase()+k.slice(1)}</option>`).join('')}</select><button id="ogo">Roll an obstacle</button></div>
+   ${q?`<h3>${esc(q.t)} <span class="muted">${esc(q.k)} · about ${q.min} minutes · numbers set for level ${L}</span></h3>
+     <div style="border-left:4px solid var(--red);padding:.3em .8em;background:#fff;margin:.5em 0"><span class="muted">Read aloud</span><br>${esc(fill(q.read))}</div>
+     ${q.npc?`<p><b>${esc(q.npc.who)}:</b> “${esc(fill(q.npc.say))}”</p>`:''}${q.truth?`<p><b>What is really going on:</b> ${esc(fill(q.truth))}</p>`:''}
+     <ul>${(q.run||[]).map(r=>`<li>${esc(fill(r))}</li>`).join('')}</ul>
+     ${q.sol?`<p><b>Answer:</b> ${esc(fill(typeof q.sol==='string'?q.sol:JSON.stringify(q.sol)))}</p>`:''}${q.cost?`<p><b>What it costs:</b> ${esc(fill(q.cost))}</p>`:''}${q.win?`<p><b>If they do well:</b> ${esc(fill(q.win))}</p>`:''}${q.fail?`<p><b>If it goes badly:</b> ${esc(fill(q.fail))}</p>`:''}`:''}`;
+  $('#okind').onchange=e=>{ S.obstKind=e.target.value; save() };
+  $('#ogo').onclick=()=>{ const k=$('#okind').value; S.obstUsed=S.obstUsed||[]; let pool=D.nclib.filter(x=>(k==='any'?x.k!=='puzzle':x.k===k)&&(!x.terr||x.terr.includes(terr))); let fresh=pool.filter(x=>!S.obstUsed.includes(x.id)); if(!fresh.length){ S.obstUsed=S.obstUsed.filter(id=>!pool.some(x=>x.id===id)); fresh=pool } if(!fresh.length){ el.insertAdjacentHTML('beforeend','<p class="warn">Nothing of that kind suits this ground.</p>'); return }
+    const pick=fresh[Math.floor(Math.random()*fresh.length)]; S.obstUsed.push(pick.id); S.obst={id:pick.id,loc:S.loc}; logEv('Obstacle at '+S.loc+': '+pick.t+' ('+pick.k+')'); save(); renderObst() };
+}
 // ---------- Behind-the-screen rolls ----------
 const SKILLS=['perception','stealth','insight','investigation','survival','nature','arcana','religion','history','medicine','athletics'];
 function renderSecret(){ const el=$('#secret'); if(!el) return; S.rolls=S.rolls||{}; const ps=present(), R=S.secretRes;
@@ -275,7 +291,7 @@ function logEv(t){ S.log=S.log||[]; S.log.push({at:new Date().toISOString(),t});
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-show]'); if(!b) return; const [kind,val]=b.dataset.show.split('|');
   if(kind==='cre'){ push({t:'cre',c:val}); logEv('Showed players a creature picture: '+(b.dataset.name||val)); }
   if(kind==='npc'){ push({t:'npc',c:val}); S.known=S.known||{}; if(b.dataset.name) S.known[b.dataset.name]=true; logEv('Made NPC known: '+(b.dataset.name||val)); }
-  if(kind==='hex'){ push({t:'hex',h:val,w:D.words[val]||''}); S.given[val]=true; logEv('Opened hex '+val+' for players'); }
+  if(kind==='hex'){ push({t:'hex',h:val,w:D.words[val]||''}); push({t:'loc',h:val}); S.given[val]=true; logEv('Opened hex '+val+' for players'); }
   save(); b.textContent='Sent'; setTimeout(()=>{b.textContent=b.dataset.label||'Show players'},1500); });
 const showBtn=(kind,val,name,label)=>`<button class="alt small" data-show="${kind}|${esc(val)}" data-name="${esc(name||'')}" data-label="${esc(label||'Show players')}">${esc(label||'Show players')}</button>`;
 
