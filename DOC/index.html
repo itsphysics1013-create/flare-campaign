@@ -66,7 +66,7 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textCon
 (async()=>{const k=store.get('flare.dm.keys',null)||JSON.parse(sessionStorage.getItem('flare.dm.keys')||'null');
   if(k){try{$('#msg').textContent='Opening…';await openBook(k)}catch(e){$('#msg').textContent=e.message||String(e)}}})();
 
-const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['init','Initiative'],['spells','Rules'],['sheets','Characters'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
+const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['sites','Sites'],['init','Initiative'],['spells','Rules'],['sheets','Characters'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
 const FRAMES={island:'app/island/index.html',regalport:'app/regalport/index.html',planner:'app/planner/index.html',figures:'app/figures/index.html'};
 function buildNav(){ $('#nav').innerHTML=TABS.map(([id,t])=>`<button data-t="${id}">${t}</button>`).join('');
   $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)}); }
@@ -76,7 +76,7 @@ function show(id){
   if(FRAMES[id]){ $('#main').hidden=true; let f=document.getElementById('fr-'+id);
     if(!f){f=document.createElement('iframe');f.id='fr-'+id;f.className='frame';f.title=id;f.src=FRAMES[id];document.body.appendChild(f)}
     f.style.top=$('#nav').getBoundingClientRect().height+'px'; f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'; f.hidden=false; return; }
-  $('#main').hidden=false; ({tonight:vTonight,init:vInit,spells:vSpells,sheets:vSheets,npcs:vNpcs,tomb:vTomb,players:vPlayers,night:vNight}[id])();
+  $('#main').hidden=false; ({tonight:vTonight,sites:vSites,init:vInit,spells:vSpells,sheets:vSheets,npcs:vNpcs,tomb:vTomb,players:vPlayers,night:vNight}[id])();
 }
 addEventListener('resize',()=>document.querySelectorAll('iframe.frame').forEach(f=>{f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'}));
 
@@ -131,6 +131,7 @@ function vTonight(){
     <p><label>Scale encounters to: <select id="tgt" aria-label="Target difficulty">${Object.entries(TGT).map(([k,v])=>`<option value="${k}"${(S.target||'mod')===k?' selected':''}>${v}</option>`).join('')}</select></label> <span class="muted">Uses the levels of the characters ticked as here.</span></p>
     <div class="row"><button id="roll">Roll this hex's table (3d6)</button><select id="pick" aria-label="Pick a row"><option value="">or pick a row…</option>${enc?Object.entries(enc.rows).map(([k,r])=>`<option value="${k}">${k} · ${esc(r.who)} ${esc(r.num)} · ${esc(r.mot)}</option>`).join(''):''}</select></div>
     <div id="res"></div></div>
+  <div class="card"><h2>Keyed sites here</h2><div id="sitehere"></div></div>
   <div class="card"><h2>Guaranteed encounter</h2><div id="sp"></div></div>
   <div class="card"><h2>Obstacle (no fight)</h2><div id="obst"></div></div>
   <div class="card"><h2>Behind-the-screen rolls</h2><div id="secret"></div></div>
@@ -144,7 +145,7 @@ function vTonight(){
   $('#main').querySelectorAll('[data-pac]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.pac].ac=+c.value||null; save()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
-  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet();
+  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere();
 }
 function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
@@ -175,6 +176,18 @@ function renderPull(){ const el=$('#pull'); if(!el) return; const agg={}; S.pull
   const c=$('#clrpull'); if(c) c.onclick=()=>{if(confirm('Clear tonight\'s pull list?')){S.pull=[];save();renderPull()}};
 }
 
+// ---------- Encounter packets: keyed sites, the under-road, hooks and creature cards ----------
+function partyLevel(){ const ps=present(); return ps.length?Math.round(ps.reduce((a,p)=>a+(+p.lvl||1),0)/ps.length):1 }
+function sitesAt(loc){ const hex=loc.slice(0,5); return (D.sites||[]).filter(x=>x.at&&(x.at===loc||x.at===hex)).concat((D.sites||[]).filter(x=>x.at&&x.at.length>5&&x.at!==loc&&x.at.slice(0,5)===hex)) }
+function renderSiteHere(){ const el=$('#sitehere'); if(!el) return; const L=sitesAt(S.loc);
+  el.innerHTML=L.length?`<table><tbody>${L.map(x=>`<tr><td><b>${esc(x.title)}</b> <span class="muted">${esc(x.at)}${x.at!==S.loc&&x.at.length>5?' · elsewhere in this hex':''}${x.rooms?' · '+x.rooms+' rooms with level rows':''}</span><br><span class="muted">${esc(x.sub)}</span></td><td><button data-site="${x.id}">Open</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted">No encounter packet is filed for this hex.</p>';
+  el.querySelectorAll('[data-site]').forEach(b=>b.onclick=()=>{S.site=b.dataset.site;save();show('sites')}); }
+function vSites(){ const groups={}; (D.sites||[]).forEach(x=>(groups[x.group]=groups[x.group]||[]).push(x)); const cur=(D.sites||[]).find(x=>x.id===S.site), lvl=partyLevel();
+  $('#main').innerHTML=`<div class="card"><h2>Sites and encounter packets</h2><div class="row"><select id="sitesel" aria-label="Packet" style="min-width:18em"><option value="">Choose a packet…</option>${['Keyed sites','Emberdeep and the under-road','Regalport','Reference'].filter(g=>groups[g]).map(g=>`<optgroup label="${g}">${groups[g].map(x=>`<option value="${x.id}"${x.id===S.site?' selected':''}>${esc((x.at?x.at+' · ':'')+x.title)}</option>`).join('')}</optgroup>`).join('')}</select>${cur?`<a class="muted" href="app/sites/${cur.id}/index.html?lvl=${lvl}" target="_blank" rel="noopener">Open in its own window</a>${cur.at?`<button class="alt small" id="sitego">Move the party to ${esc(cur.at.length>5?cur.at:cur.at+'-01')}</button>`:''}`:''}</div>
+    <p class="muted">Your own packets, as written. Rows for the party's level (${lvl}, from the characters ticked as here) are marked in each level table; change the level in the bar to look ahead.</p></div>
+    ${cur?`<iframe title="${esc(cur.title)}" src="app/sites/${cur.id}/index.html?lvl=${lvl}" style="width:100%;height:78vh;border:1px solid var(--line,#c9b79c);background:#fff"></iframe>`:''}`;
+  $('#sitesel').onchange=e=>{S.site=e.target.value;save();vSites()};
+  const g=$('#sitego'); if(g) g.onclick=()=>{S.loc=cur.at.length>5?cur.at:cur.at+'-01';save();show('tonight')}; }
 // ---------- Guaranteed set pieces: one per hex, fixed to a sub-hex, run once ----------
 function renderSet(){ const el=$('#sp'); if(!el) return; S.sp=S.sp||{}; const hex=S.loc.slice(0,5), id=Object.keys(D.sets).find(k=>k.startsWith(hex)), T=D.sets[id];
   if(!T){ el.innerHTML='<p class="muted">This hex has no guaranteed encounter.</p>'; return }
