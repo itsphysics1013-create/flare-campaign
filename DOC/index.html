@@ -140,6 +140,7 @@ function vTonight(){
     <p><label><input type="checkbox" id="growt" ${S.growT!==false?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Night Axe and Bloodsail fighters grow with the party <span class="muted">(never weaker than CR = three quarters of party level; imps, combustarinos and youths stay as written)</span></label></p>
     <div class="row"><button id="roll">Roll this hex's table (3d6)</button><select id="pick" aria-label="Pick a row"><option value="">or pick a row…</option>${enc?Object.entries(enc.rows).map(([k,r])=>`<option value="${k}">${k} · ${esc(r.who)} ${esc(r.num)} · ${esc(r.mot)}</option>`).join(''):''}</select></div>
     <div id="res"></div></div>
+  <div class="card"><h2>Background sound</h2><div id="amb"></div></div>
   <div class="card"><h2>Audio for this place</h2><div id="audhere"></div></div>
   <div class="card"><h2>Keyed sites here</h2><div id="sitehere"></div></div>
   <div class="card"><h2>Guaranteed encounter</h2><div id="sp"></div></div>
@@ -155,7 +156,7 @@ function vTonight(){
   $('#main').querySelectorAll('[data-pac]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.pac].ac=+c.value||null; save()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
-  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); renderAud(); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; } { const gt=$('#growt'); if(gt) gt.onchange=e=>{S.growT=e.target.checked;save();renderRes()}; }
+  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); renderAud(); renderAmb(); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; } { const gt=$('#growt'); if(gt) gt.onchange=e=>{S.growT=e.target.checked;save();renderRes()}; }
 }
 function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
@@ -189,6 +190,30 @@ function renderPull(){ const el=$('#pull'); if(!el) return; const agg={}; S.pull
 // ---------- Encounter packets: keyed sites, the under-road, hooks and creature cards ----------
 function partyLevel(){ const ps=present(); return ps.length?Math.round(ps.reduce((a,p)=>a+(+p.lvl||1),0)/ps.length):1 }
 function sitesAt(loc){ const hex=loc.slice(0,5); return (D.sites||[]).filter(x=>x.at&&(x.at===loc||x.at===hex)).concat((D.sites||[]).filter(x=>x.at&&x.at.length>5&&x.at!==loc&&x.at.slice(0,5)===hex)) }
+// ---------- Background sound: a looping YouTube ambience that follows the party's ground ----------
+const AMB={ jungle:['Jungle','eyEB1xQTzZU'], rain:['Jungle in rain','4ixIWcEeJGU'], camp:['Jungle camp fire','QItlc1Lhfi0'], village:['Night Axe village (drums, fires)','Ys5KpQSEsG8'], ruins:['Ruins','XBICyvAxhwg'],
+  volcano:['Volcano, open air','zv2dR3OH43o'], lavacave:['Lava tunnels','9IjLfddFXfA'], cave:['Cave, dripping','Vn3OoVOm4Wc'], mine:['Working mine','vnoLRJJJ8BQ'], beach:['Beach and surf','9tHOkp4onyQ'],
+  ship:['Ship at sea','sOGShp8pPsk'], harbor:['Regalport harbour','PDHCBlC6BqM'], tavern:['Tavern (no music)','_P2O9ZXpKD8'] };
+const AMBT={'Heavy Jungle':'jungle','Light Jungle':'jungle','Mountainous Jungle':'jungle','Ruins':'ruins','Village':'village','Volcanic':'volcano','Volcano':'volcano'};
+function ytId(u){ u=String(u||'').trim(); const m=/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/.exec(u)||/^([A-Za-z0-9_-]{11})$/.exec(u); return m?m[1]:'' }
+function ambId(k){ const A=S.amb||{}; return (A.own&&A.own[k])||AMB[k][1] }
+function ambPlay(k){ S.amb=Object.assign({own:{},follow:true},S.amb||{}); S.amb.on=k; save(); let box=document.getElementById('ambbox');
+  if(!k){ if(box) box.remove(); return }
+  if(!box){ box=document.createElement('div'); box.id='ambbox'; box.style.cssText='position:fixed;right:8px;bottom:8px;z-index:40;background:#2b1d14;color:#fff;padding:4px 6px;border-radius:6px;font-size:13px;box-shadow:0 2px 8px #0006'; document.body.appendChild(box) }
+  const id=ambId(k); if(box.dataset.id===id) return; box.dataset.id=id;
+  box.innerHTML=`<div style="display:flex;gap:.6em;align-items:center;justify-content:space-between"><span>♪ ${esc(AMB[k][0])}</span><button id="ambx" class="alt small" style="min-height:0;padding:.1em .5em">Stop</button></div><iframe title="Background sound" width="220" height="124" style="border:0;display:block;margin-top:4px" allow="autoplay; encrypted-media" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&controls=1"></iframe>`;
+  document.getElementById('ambx').onclick=()=>{ ambPlay(''); renderAmb() }; }
+function renderAmb(){ const el=$('#amb'); if(!el) return; const A=S.amb=Object.assign({own:{},follow:true},S.amb||{}), terr=D.enc[S.loc.slice(0,5)]?.terrain||'', want=AMBT[terr]||'jungle';
+  if(A.follow&&A.on&&A.auto&&A.on!==want){ A.on=want; ambPlay(want) } else if(A.on&&!document.getElementById('ambbox')) ambPlay(A.on);
+  el.innerHTML=`<p class="muted">A looping YouTube sound bed, played on this device (put it through your table speaker). It keeps playing while you change tabs. This hex is ${esc(terr||'not set')}: suggested <b>${esc(AMB[want][0])}</b>.</p>
+   <div class="row"><button id="ambgo">Play for this hex</button>${A.on?'<button class="alt" id="ambstop">Stop</button>':''}<label><input type="checkbox" id="ambf" ${A.follow?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Change by itself when the party moves to different ground</label></div>
+   <div class="row" style="margin-top:.4em">${Object.keys(AMB).map(k=>`<button class="${A.on===k?'':'alt'} small" data-amb="${k}">${esc(AMB[k][0])}</button>`).join('')}</div>
+   <details style="margin-top:.5em"><summary>Use a different video for a scene</summary><p class="muted">Paste any YouTube link. If a video shows "playback unavailable", its owner has blocked it from playing inside other pages: paste another one, or open it in its own tab.</p>
+   <table><tbody>${Object.keys(AMB).map(k=>`<tr><td>${esc(AMB[k][0])}</td><td><input data-ambu="${k}" value="${esc(A.own[k]?'https://youtu.be/'+A.own[k]:'')}" placeholder="https://www.youtube.com/watch?v=…" style="min-width:20em" aria-label="Link for ${esc(AMB[k][0])}"></td><td><a href="https://www.youtube.com/watch?v=${ambId(k)}" target="_blank" rel="noopener">open in a tab</a></td></tr>`).join('')}</tbody></table></details>`;
+  $('#ambgo').onclick=()=>{ A.auto=true; ambPlay(want); renderAmb() }; const st=$('#ambstop'); if(st) st.onclick=()=>{ ambPlay(''); renderAmb() };
+  $('#ambf').onchange=e=>{ A.follow=e.target.checked; save() };
+  el.querySelectorAll('[data-amb]').forEach(b=>b.onclick=()=>{ A.auto=false; ambPlay(b.dataset.amb); renderAmb() });
+  el.querySelectorAll('[data-ambu]').forEach(i=>i.onchange=()=>{ const id=ytId(i.value); if(i.value.trim()&&!id){ i.value=''; i.placeholder='That did not look like a YouTube link'; return } if(id) A.own[i.dataset.ambu]=id; else delete A.own[i.dataset.ambu]; save(); if(A.on===i.dataset.ambu){ const b=document.getElementById('ambbox'); if(b) b.dataset.id=''; ambPlay(A.on) } renderAmb() }); }
 function renderAud(){ const el=$('#audhere'); if(!el) return; const L=(D.aud||{})[S.loc]||[];
   const O=(D.aud||{})['*']||[], row=a=>`<tr><td>${esc(a[1])}</td><td><audio controls preload="none" src="app/island/audio/${encodeURIComponent(a[0])}" style="width:100%;min-width:16em"></audio></td></tr>`;
   el.innerHTML=(O.length?`<details><summary>Scene clips not tied to one sub-hex (${O.length})</summary><table><tbody>${O.map(row).join('')}</tbody></table></details>`:'')+(L.length?`<table><tbody>${L.map(a=>`<tr><td>${esc(a[1])}</td><td><audio controls preload="none" src="app/island/audio/${encodeURIComponent(a[0])}" style="width:100%;min-width:16em"></audio></td></tr>`).join('')}</tbody></table><p class="muted">Plays on this device only. Nothing is sent to the players' phones.</p>`:'<p class="muted">No recorded clip for this sub-hex.</p>'); }
