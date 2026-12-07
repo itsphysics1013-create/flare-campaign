@@ -35,7 +35,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 let KEYS=null, D=null;
 const SKEY='flare.shell.v1', APPKEYS=['flare.shell.v1','flare.sheets.v1','trebaz.watchbook.v1','eberron-encounter-planner-v1','tsPre'];
 let S=Object.assign({party:[],loc:'TS-14-01',pull:[],tomb:{},given:{},last:null},store.get(SKEY,{}));
-const save=()=>{ store.set(SKEY,S); try{ resSync() }catch(e){} };
+const save=()=>{ store.set(SKEY,S); try{ resSync() }catch(e){} try{ partyOut() }catch(e){} };
 
 async function unwrap(pass,kf){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
@@ -366,6 +366,13 @@ function renderDeleg(){ const el=$('#deleg'); if(!el) return; const d=(S.cal||{}
   el.innerHTML=(here.length?here.map(card).join(''):'<p class="muted">No scaled-folk delegation is at this place today.</p>')+(else_.length?`<p class="muted">Elsewhere today: ${else_.map(g=>esc(g.n)+' at '+esc(g.at.join(' or '))).join(' · ')}</p>`:'')+
    `<details><summary>When each delegation comes (proposal)</summary><table><tbody>${(D.deleg||[]).map(g=>`<tr><td><b>${esc(g.n)}</b></td><td>${esc(g.place)}</td><td>${g.days.length>8?'Days '+g.days[0]+' to '+g.days[g.days.length-1]:'Days '+g.days.join(', ')}</td></tr>`).join('')}</tbody></table></details>`+
    (props.length?`<h3>Props to hand over here</h3><ul>${props.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''); }
+// ---------- one party everywhere ----------
+let PARTYLAST=null;
+function partyOut(force){ const list=S.party.map(p=>{ const classes=[]; String(p.cls||'').split(/[\/,]/).forEach(part=>{ const x=/([A-Za-z' ]+?)\s*(\d+)\s*$/.exec(part.trim()); if(x) classes.push({c:x[1].trim(),l:+x[2]}) });
+    return {name:p.name,player:p.player||'',lvl:+p.lvl||1,classes,max:p.max||0,ac:p.ac??null,pp:p.pp??null,exh:p.exh||0,con:(()=>{try{return sheets()[p.name]?.st?.ab?.con?.mod??0}catch(e){return 0}})(),feats:(p.res||[]).filter(r=>r.rest!=='none').map(r=>[r.n,r.m])} }), j=JSON.stringify(list);
+  if(!force&&j===PARTYLAST) return false; const first=PARTYLAST===null&&localStorage.getItem('flare.party.v1')===JSON.stringify({list}); PARTYLAST=j;
+  try{ localStorage.setItem('flare.party.v1',JSON.stringify({list})) }catch(e){ return false }
+  if(!first||force) ['planner','island'].forEach(id=>{ const f=document.getElementById('fr-'+id); if(f&&f.hidden) f.remove() }); return true; }
 // ---------- Behind-the-screen rolls ----------
 const SKILLS=['perception','stealth','insight','investigation','survival','nature','arcana','religion','history','medicine','athletics'];
 function renderSecret(){ const el=$('#secret'); if(!el) return; S.rolls=S.rolls||{}; const ps=present(), R=S.secretRes;
@@ -779,7 +786,7 @@ async function listenUp(){ const url=relayBase()+'/'+D.relay.topic;
   try{ const es=new EventSource(url+'/sse'); es.onmessage=ev=>{ try{const j=JSON.parse(ev.data); if(!j.event||j.event==='message') onUp(j.message)}catch(e){} } }catch(e){} }
 function vSheets(msg){ const all=sheets(), names=Object.keys(all).sort();
   $('#main').innerHTML=`<div class="card"><h2>Character sheets</h2><p>Players upload their D&amp;D Beyond PDF under "My sheet" on the player site and press Send; it arrives here and fills the party list. You can also add or replace a sheet yourself.</p>
-    <label>Upload a D&amp;D Beyond PDF <input type="file" id="shf" accept="application/pdf,.pdf"></label><p id="shm" class="muted" role="status">${esc(msg||'')}</p></div>
+    <label>Upload a D&amp;D Beyond PDF <input type="file" id="shf" accept="application/pdf,.pdf"></label><p id="shm" class="muted" role="status">${esc(msg||'')}</p><div class="row"><button class="alt" id="psync">Send the party to the Planner and Island tabs now</button><span id="psyncm" class="muted" role="status"></span></div><p class="muted">One party everywhere: the list here is the master. The Planner, the Island tab, the Initiative tracker and the players' phones all take their characters from it, matched by name. It is sent by itself whenever a sheet arrives or a level, hit points or AC changes.</p></div>
   <div class="card"><h2>Party money, items and report</h2><form id="giveall" class="row"><label>Give <input id="gaamt" type="number" min="1" style="width:6em" required></label><select id="gacoin" aria-label="Coin">${COINS.map(c=>`<option${c==='gp'?' selected':''}>${c}</option>`).join('')}</select><label><input type="checkbox" id="gasplit" style="min-height:0;width:1.2em;height:1.2em"> split between those here (otherwise each gets it)</label><input id="gawhy" placeholder="what for" style="width:12em" aria-label="Reason"><button class="alt">Give</button></form>
   <div class="row" style="margin-top:.6em"><button id="repall">Export Character Report for everyone</button></div><p class="muted">The report lists, character by character, what to change in D&amp;D Beyond: level, hit points, sheet errors, money, items and magic items. It downloads as a page to print and as a text file.</p></div>
   <datalist id="milist">${(D.mitems||[]).map(m=>`<option value="${esc(m.n)}">`).join('')}</datalist>${S.party.map(charCard).join('')}<div class="card"><h2>Sheets loaded</h2><p class="muted">What was read from each D&amp;D Beyond PDF.</p></div>`+
@@ -837,6 +844,7 @@ function exportReport(names){ const list=S.party.filter(p=>!names||names.include
   const dl=(data,type,fn)=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([data],{type})); a.download=fn; a.click() };
   dl(html,'text/html','character-report-'+stamp+'.html'); dl(reportText(list),'text/plain','character-report-'+stamp+'.txt'); logEv('Character report exported for '+list.map(r=>r.name).join(', ')); window.open(URL.createObjectURL(new Blob([html],{type:'text/html'})),'_blank'); }
 function wireChars(){ const M=$('#main'), by=n=>S.party.find(p=>p.name===n), re=()=>{save();vSheets()};
+  { const ps=$('#psync'); if(ps) ps.onclick=()=>{ S.party.forEach(p=>{ try{ensureRes(p)}catch(e){} }); partyOut(true); $('#psyncm').textContent=S.party.length?S.party.length+' character'+(S.party.length>1?'s':'')+' sent: '+S.party.map(p=>p.name).join(', ')+'. Open the Planner or Island tab to see them.':'There is nobody in the party yet.' } }
   M.querySelectorAll('[data-cxp]').forEach(i=>i.onchange=()=>{ const p=by(i.dataset.cxp), was=+p.xp||0, v=Math.max(0,+i.value||0); if(v!==was){ p.xp=v; ledger(p,'XP set to '+v+' (was '+was+')'); re() } });
   M.querySelectorAll('[data-coin]').forEach(i=>i.onchange=()=>{ const [n,c]=i.dataset.coin.split('|'), p=by(n), was=p.money[c]||0, v=Math.max(0,+i.value||0); if(v!==was){ p.money[c]=v; ledger(p,c.toUpperCase()+' set to '+v+' (was '+was+')'); re() } });
   M.querySelectorAll('[data-pay]').forEach(f=>f.onsubmit=e=>{ e.preventDefault(); const p=by(f.dataset.pay), [dir,amt,coin,why]=[...f.querySelectorAll('select,input')].map(x=>x.value), n=+amt*+dir; if(p.money[coin]+n<0){ alert(p.name+' has only '+p.money[coin]+' '+coin+'.'); return } p.money[coin]+=n; ledger(p,(n>0?'gains ':'spends ')+Math.abs(n)+' '+coin+(why?' ('+why+')':'')); re() });
