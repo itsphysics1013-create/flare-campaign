@@ -140,6 +140,7 @@ function vTonight(){
     <p><label><input type="checkbox" id="growt" ${S.growT!==false?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Night Axe and Bloodsail fighters grow with the party <span class="muted">(never weaker than CR = three quarters of party level; imps, combustarinos and youths stay as written)</span></label></p>
     <div class="row"><button id="roll">Roll this hex's table (3d6)</button><select id="pick" aria-label="Pick a row"><option value="">or pick a row…</option>${enc?Object.entries(enc.rows).map(([k,r])=>`<option value="${k}">${k} · ${esc(r.who)} ${esc(r.num)} · ${esc(r.mot)}</option>`).join(''):''}</select></div>
     <div id="res"></div></div>
+  <div class="card"><h2>Audio for this place</h2><div id="audhere"></div></div>
   <div class="card"><h2>Keyed sites here</h2><div id="sitehere"></div></div>
   <div class="card"><h2>Guaranteed encounter</h2><div id="sp"></div></div>
   <div class="card"><h2>Obstacle (no fight)</h2><div id="obst"></div></div>
@@ -154,7 +155,7 @@ function vTonight(){
   $('#main').querySelectorAll('[data-pac]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.pac].ac=+c.value||null; save()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
-  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; } { const gt=$('#growt'); if(gt) gt.onchange=e=>{S.growT=e.target.checked;save();renderRes()}; }
+  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); renderAud(); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; } { const gt=$('#growt'); if(gt) gt.onchange=e=>{S.growT=e.target.checked;save();renderRes()}; }
 }
 function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
@@ -188,6 +189,9 @@ function renderPull(){ const el=$('#pull'); if(!el) return; const agg={}; S.pull
 // ---------- Encounter packets: keyed sites, the under-road, hooks and creature cards ----------
 function partyLevel(){ const ps=present(); return ps.length?Math.round(ps.reduce((a,p)=>a+(+p.lvl||1),0)/ps.length):1 }
 function sitesAt(loc){ const hex=loc.slice(0,5); return (D.sites||[]).filter(x=>x.at&&(x.at===loc||x.at===hex)).concat((D.sites||[]).filter(x=>x.at&&x.at.length>5&&x.at!==loc&&x.at.slice(0,5)===hex)) }
+function renderAud(){ const el=$('#audhere'); if(!el) return; const L=(D.aud||{})[S.loc]||[];
+  const O=(D.aud||{})['*']||[], row=a=>`<tr><td>${esc(a[1])}</td><td><audio controls preload="none" src="app/island/audio/${encodeURIComponent(a[0])}" style="width:100%;min-width:16em"></audio></td></tr>`;
+  el.innerHTML=(O.length?`<details><summary>Scene clips not tied to one sub-hex (${O.length})</summary><table><tbody>${O.map(row).join('')}</tbody></table></details>`:'')+(L.length?`<table><tbody>${L.map(a=>`<tr><td>${esc(a[1])}</td><td><audio controls preload="none" src="app/island/audio/${encodeURIComponent(a[0])}" style="width:100%;min-width:16em"></audio></td></tr>`).join('')}</tbody></table><p class="muted">Plays on this device only. Nothing is sent to the players' phones.</p>`:'<p class="muted">No recorded clip for this sub-hex.</p>'); }
 function renderSiteHere(){ const el=$('#sitehere'); if(!el) return; const L=sitesAt(S.loc);
   el.innerHTML=L.length?`<table><tbody>${L.map(x=>`<tr><td><b>${esc(x.title)}</b> <span class="muted">${esc(x.at)}${x.at!==S.loc&&x.at.length>5?' · elsewhere in this hex':''}${x.rooms?' · '+x.rooms+' rooms with level rows':''}</span><br><span class="muted">${esc(x.sub)}</span></td><td><button data-site="${x.id}">Open</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted">No encounter packet is filed for this hex.</p>';
   el.querySelectorAll('[data-site]').forEach(b=>b.onclick=()=>{S.site=b.dataset.site;save();show('sites')}); }
