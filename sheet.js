@@ -11,19 +11,30 @@ function lib(){return libP||(libP=new Promise((res,rej)=>{if(window.PDFLib)retur
 async function parse(bytes){ const P=await lib(); let doc; try{doc=await P.PDFDocument.load(bytes,{ignoreEncryption:true,updateMetadata:false})}catch(e){throw new Error('That file could not be read as a PDF.')}
   const fields={}; let list=[]; try{list=doc.getForm().getFields()}catch(e){}
   for(const f of list){ let v=''; try{ if(typeof f.getText==='function') v=f.getText()||''; else if(typeof f.isChecked==='function') v=f.isChecked()?'yes':''; else if(typeof f.getSelected==='function') v=(f.getSelected()||[]).join(', ') }catch(e){} if(v!=='') fields[f.getName()]=String(v).trim(); }
+  if(!Object.keys(fields).length){ try{ const T=P.PDFName.of('T'), V=P.PDFName.of('V'); doc.context.enumerateIndirectObjects().forEach(([ref,obj])=>{ if(!(obj instanceof P.PDFDict)) return; const t=obj.get(T), v=obj.get(V); if(!t||!v) return; const name=t.decodeText?t.decodeText():String(t), val=v.decodeText?v.decodeText():(v.asString?v.asString():String(v)).replace(/^\//,''); if(name&&val!==''&&!(name in fields)) fields[name]=String(val).trim() }) }catch(e){} }
   if(!Object.keys(fields).length) throw new Error('This PDF has no form fields to read. In D&D Beyond use "Export to PDF" on the character sheet; a printed or scanned copy cannot be read.');
   return fields; }
-function stats(fields){ const N={}; for(const [k,v] of Object.entries(fields)) if(!(norm(k) in N)) N[norm(k)]=v; const g=(...ks)=>{for(const k of ks){if(N[k]!=null&&N[k]!=='')return N[k]}return ''};
+function stats(fields){ const N={}; for(const [k,v] of Object.entries(fields)){ if(!(norm(k) in N)) N[norm(k)]=v } for(const [k,v] of Object.entries(fields)){ const b=norm(k).replace(/\d+$/,''); if(b&&!(b in N)) N[b]=v } const g=(...ks)=>{for(const k of ks){if(N[k]!=null&&N[k]!=='')return N[k]}return ''};
   const cl=g('classlevel','classandlevel','class'), classes=[]; String(cl).split(/[\/,]/).forEach(p=>{const m=/([A-Za-z' ]+?)\s*(\d+)\s*$/.exec(p.trim()); if(m) classes.push({c:m[1].trim(),l:+m[2]})});
   const level=classes.reduce((a,x)=>a+x.l,0)||num(g('level','characterlevel'))||1, ab={};
   for(const a of ['str','dex','con','int','wis','cha']){ const full={str:'strength',dex:'dexterity',con:'constitution',int:'intelligence',wis:'wisdom',cha:'charisma'}[a]; let sc=num(g(a,full,a+'score')), md=num(g(a+'mod',full+'mod',a+'modifier'));
     if(sc!=null&&sc<=5&&md!=null&&md>5){const t=sc;sc=md;md=t} if(md==null&&sc!=null) md=Math.floor((sc-10)/2); ab[a]={score:sc,mod:md}; }
   const sk={}; for(const s of ['arcana','religion','nature','perception','insight','investigation','stealth','athletics','survival','medicine','history']) sk[s]=num(g(s));
-  return {name:g('charactername','charname','name'),player:g('playername','player'),classText:cl,classes,level,species:g('race','species'),background:g('background'),ab,skills:sk,
+  // spells, slots, hit dice and defences as the sheet lists them
+  const spells=[], slots={}; let lvl=0; const idx=k=>{const m=/(\d+)$/.exec(k);return m?+m[1]:-1}, F=Object.entries(fields);
+  const heads={}; F.forEach(([k,v])=>{ if(/^spellHeader\d+$/.test(k)){ const m=/(\d)(st|nd|rd|th)\s+LEVEL/i.exec(v); heads[idx(k)]=/CANTRIP/i.test(v)?0:(m?+m[1]:null) } });
+  F.forEach(([k,v])=>{ if(/^spellSlotHeader\d+$/.test(k)){ const L=heads[idx(k)], m=/(\d+)\s+Slots?/i.exec(v); if(L&&m) slots[L]={m:+m[1],u:0} } });
+  F.filter(([k])=>/^spellName\d+$/.test(k)).sort((a,b)=>idx(a[0])-idx(b[0])).forEach(([k,v])=>{ const i=idx(k), dur=fields['spellDuration'+i]||''; spells.push({n:v.replace(/\s*\[.*$/,'').trim(),src:fields['spellSource'+i]||'',ct:fields['spellCastingTime'+i]||'',rng:fields['spellRange'+i]||'',dur:dur.replace(/^Concentration,\s*/i,''),conc:/concentration/i.test(dur),page:fields['spellPage'+i]||''}) });
+  const hd=/(\d+)d(\d+)/.exec(g('total','hitdice','hd')||''), defs=g('defenses')||'', res=[], imm=[];
+  defs.split(/\n|;/).forEach(line=>{ const m=/(Resistances?|Immunities|Immunity)\s*[-:]\s*(.+)/i.exec(line); if(m) m[2].split(/,|\band\b/).forEach(w=>{ const t=w.trim().toLowerCase().split(' ')[0]; if(t) (/^Res/i.test(m[1])?res:imm).push(t) }) });
+  const money={}; ['cp','sp','ep','gp','pp'].forEach(c=>{ const v=num(fields[c.toUpperCase()]); money[c]=v==null?0:v });
+  const items=[]; F.filter(([k])=>/^Eq Name\d+$/.test(k)).sort((a,b)=>idx(a[0])-idx(b[0])).forEach(([k,v])=>{ const q=num(fields['Eq Qty'+idx(k)]); if(v) items.push({n:v.trim(),qty:q==null?1:q}) });
+  return {money,items,spells,slots,hitDie:hd?+hd[2]:null,hitDice:hd?+hd[1]:null,res,imm,name:g('charactername','charname','name'),player:g('playername','player'),classText:cl,classes,level,species:g('race','species'),background:g('background'),ab,skills:sk,
     ac:num(g('ac','armorclass')),init:num(g('init','initiative')),speed:g('speed'),maxhp:num(g('maxhp','hpmax','hitpointmaximum','maxhitpoints')),pb:num(g('profbonus','proficiencybonus'))||2+Math.floor((level-1)/4),
     pp:num(g('passive1','passiveperception','passivewisdomperception','passive')),shield:Object.values(fields).some(v=>/\bshield\b/i.test(v))}; }
 function checks(st){ const out=[], fmt=n=>(n>=0?'+':'')+n, cn=st.classes.map(x=>x.c.toLowerCase().split(' ')[0]);
-  if(st.classes.length&&st.ab.con.mod!=null&&cn.every(c=>DIE[c])){ let hp=0; st.classes.forEach((x,i)=>{const d=DIE[cn[i]]; hp+=i===0?d+(x.l-1)*(d-2):x.l*(d-2)}); hp+=st.ab.con.mod*st.level;
+  const dieOf=i=>DIE[cn[i]]||(st.classes.length===1?st.hitDie:null);
+  if(st.classes.length&&st.ab.con.mod!=null&&cn.every((c,i)=>dieOf(i))){ let hp=0; st.classes.forEach((x,i)=>{const d=dieOf(i); hp+=i===0?d+(x.l-1)*(d-2):x.l*(d-2)}); hp+=st.ab.con.mod*st.level;
     if(st.maxhp==null) out.push({k:'hp',lvl:'note',t:'Rule 1.4, maximum hit points: this character should have '+hp+' hit points before any feat or species bonus. The sheet\'s number could not be read.',want:hp});
     else if(st.maxhp!==hp) out.push({k:'hp',lvl:st.maxhp<hp?'fix':'check',t:'Rule 1.4, maximum hit points: full Hit Die at level 1, then the Hit Die\'s maximum minus 2 each level, gives '+hp+' before any feat or species bonus. The sheet says '+st.maxhp+'.',want:hp});
     else out.push({k:'hp',lvl:'ok',t:'Hit points match rule 1.4 ('+hp+').'}); }
