@@ -23,7 +23,7 @@ label.f{display:block;margin:.4em 0}label.f input{width:100%}.chk{list-style:non
 </style><script src="../sheet.js"></script></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
-<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">Map</button><button id="prepb" hidden>Prepare</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">Map</button><button id="resb" hidden>My character</button><button id="prepb" hidden>Prepare</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
 <div id="askbox" hidden role="dialog" aria-modal="true" aria-labelledby="askt"><div><p id="askt"></p><div id="askb"></div></div></div><div id="toast" hidden role="status"></div><div id="full" hidden><img alt=""><p></p></div>
 <script>
 'use strict';
@@ -61,7 +61,8 @@ async function handle(m,live){
   else if(m.t==='ans'&&live){ if(!document.getElementById('nok')){ $('#askbox').hidden=true; nextNote() } }
   else if(m.t==='prep'){ const P=LS.get('flare.pl.prep',{}); P[m.n]={max:m.max,list:m.list,always:m.always||[],sel:m.sel||[],lock:!!m.lock,day:m.day}; LS.set('flare.pl.prep',P); $('#prepb').hidden=false; if(VIEW==='prep') prepView(); }
   else if(m.t==='prepset'){ const P=LS.get('flare.pl.prep',{}); if(P[m.n]){ P[m.n].sel=m.sel||[]; P[m.n].lock=!!m.lock; LS.set('flare.pl.prep',P); if(VIEW==='prep'&&!prepBusy) prepView(); } }
-  else if(m.t==='cal'){ LS.set('flare.pl.cal',m.d); drawCal(); }
+  else if(m.t==='cal'){ LS.set('flare.pl.cal',m.d); LS.set('flare.pl.wx',m.w||''); drawCal(); }
+  else if(m.t==='res'){ const R=LS.get('flare.pl.res',{}); R[m.n]=m.s; LS.set('flare.pl.res',R); $('#resb').hidden=false; if(VIEW==='res') resView(); }
   else if(m.t==='loc'){ HERE=m.h; LS.set('flare.pl.here',HERE); if(VIEW==='home') home(); }
   else if(m.t==='note'&&live){ NQ.push(m.text); nextNote() }
   else if(m.t==='cre'){ const got=LS.get('flare.pl.sight',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'cr/'+m.c+'.json'); got.push({c:m.c,imgs:j.imgs}); LS.set('flare.pl.sight',got)}catch(e){return} } if(live) sightings('New sighting.'); }
@@ -91,7 +92,7 @@ function drawCal(){ const d=LS.get('flare.pl.cal',null); let el=document.getElem
   if(!el){ el=document.createElement('div'); el.id='calbar'; el.setAttribute('role','status'); el.style.cssText='text-align:center;padding:.35em .6em;font-size:.95em;background:#efe2c8;border-bottom:1px solid #c9b79c'; const h=document.querySelector('#app header'); h.parentNode.insertBefore(el,h.nextSibling) }
   const M=['Zarantyr','Olarune','Therendor','Eyre','Dravago','Nymm','Lharvion','Barrakas','Rhaan','Sypheros','Aryth','Vult'], W=['Sul','Mol','Zol','Wir','Zor','Far','Sar'], a=3*28+(d-1), r=((a%336)+336)%336, dom=r%28+1, n=x=>x+' day'+(x===1?'':'s');
   const tail=d<=0?n(1-d)+' until we sail':d<6?'Day '+d+' at sea · '+n(6-d)+' to landfall':d<28?'Day '+d+' of 28 · the hull is due in '+n(28-d):d===28?'Day 28 · the hull is due today':'Day '+d+' · the hull was due '+n(d-28)+' ago';
-  el.textContent=W[(dom-1)%7]+', '+dom+' '+M[Math.floor(r/28)]+' '+(998+Math.floor(a/336))+' YK · '+tail; }
+  el.textContent=W[(dom-1)%7]+', '+dom+' '+M[Math.floor(r/28)]+' '+(998+Math.floor(a/336))+' YK · '+tail+((LS.get('flare.pl.wx','')&&d>=1)?' · '+LS.get('flare.pl.wx',''):''); }
 async function mapInfo(h){ const C=LS.get('flare.pl.map',{}); if(C[h]) return C[h]; try{ const m=await getJson('h/'+h+'/',HEXKEYS[h],'m.json'); C[h]={img:(m.subs.find(x=>x.imgs.length)||{imgs:[]}).imgs[0]||'',spy:m.spy.map(x=>({to:String(x.to).slice(0,2),f:x.f})).filter(x=>/^\d\d$/.test(x.to))}; LS.set('flare.pl.map',C); return C[h] }catch(e){ return {img:'',spy:[]} } }
 async function home(){ VIEW='home'; clearUrls(); const gen=++mapGen; $('#title').textContent='The Flare'; const visited=INDEX.hexes.filter(h=>HEXKEYS[h]&&HEXPOS[h]);
   $('#main').innerHTML='<div class="mapwrap"><svg id="map" viewBox="0 0 700 560" role="img" aria-label="Map of what the company has explored"></svg></div><p class="muted">Bright hexes are explored: tap one for its pictures. Dim hexes have only been seen from a distance. Everything else is unknown.</p><p><button class="alt" id="words">Enter a hex word</button></p>';
@@ -157,6 +158,23 @@ async function sheetView(msg){ VIEW='sheet'; clearUrls(); $('#title').textConten
       for(let i=0;i<n;i++){ $('#sm3').textContent='Sending part '+(i+1)+' of '+n+'…'; await sendUp({t:'sheet',id,i,n,d:data.slice(i*size,(i+1)*size)}) }
       M.sent=Date.now(); LS.set('flare.pl.sheet',M); $('#sm3').textContent='Sent to the DM.' }catch(err){ $('#sm3').textContent='Could not reach the DM. Check the connection and try again.' } }; }
 $('#mysheet').onclick=()=>sheetView();
+// ---------- my character: hit points, slots and limited uses ----------
+function resView(msg){ VIEW='res'; clearUrls(); $('#title').textContent='My character'; const R=LS.get('flare.pl.res',{}), mine=(LS.get('flare.pl.sheet',null)||{}).st?.name||'', all=Object.keys(R).sort(), names=all.some(n=>n.toLowerCase()===mine.toLowerCase())&&!LS.get('flare.pl.resall',false)?all.filter(n=>n.toLowerCase()===mine.toLowerCase()):all;
+  if(!all.length){ $('#main').innerHTML='<p class="muted">Nothing yet. This fills in when the DM opens the table for the night.</p>'; return }
+  const bt=(n,k,key,d,lab,al)=>`<button class="alt" data-use="${esc(n)}|${k}|${esc(key)}|${d}" aria-label="${esc(al)}" style="min-width:2.6em">${lab}</button>`;
+  $('#main').innerHTML=`<p class="muted">Spend your own hit points, spell slots and limited uses here. The DM's tracker updates within a couple of seconds. ${all.length>names.length?'<a href="#" id="resall">Show the whole party</a>':(mine&&all.length>1?'<a href="#" id="resmine">Show only mine</a>':'')}</p><p id="resmsg" class="msg" role="status">${esc(msg||'')}</p>`+names.map(n=>{ const s=R[n]; return `<div class="box" style="max-width:34em;margin:1em auto"><h2>${esc(n)} <span class="muted">level ${s.lv} · ${s.xp} XP</span></h2>
+    <h3>Hit points</h3><p><span class="big" style="font-size:1.6em"><b>${s.hp}</b>${s.max?' of '+s.max:''}</span></p><div class="row" style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center"><input type="number" min="1" inputmode="numeric" data-amt="${esc(n)}" placeholder="amount" style="width:6.5em" aria-label="Amount for ${esc(n)}"><button data-hp="${esc(n)}|-1">Take damage</button><button class="alt" data-hp="${esc(n)}|1">Heal</button></div>
+    ${Object.keys(s.sl).length?`<h3>Spell slots</h3>${Object.entries(s.sl).map(([l,k])=>`<p style="display:flex;gap:.6em;align-items:center;margin:.3em 0"><span style="min-width:9em">Level ${l}: <b>${k[0]-k[1]}</b> of ${k[0]}</span>${bt(n,'slot',l,1,'Use','Use a level '+l+' slot')}${bt(n,'slot',l,-1,'Undo','Give back a level '+l+' slot')}</p>`).join('')}`:''}
+    ${s.rs.length?`<h3>Limited uses</h3>${s.rs.map(r=>`<p style="display:flex;gap:.6em;align-items:center;margin:.3em 0;flex-wrap:wrap"><span style="min-width:9em;flex:1">${esc(r[0])}: <b>${r[1]-r[2]}</b> of ${r[1]}</span>${bt(n,'res',r[0],1,'Use','Use one '+r[0])}${bt(n,'res',r[0],-1,'Undo','Give back one '+r[0])}</p>`).join('')}`:''}</div>` }).join('');
+  const send=async(n,k,key,d)=>{ const R2=LS.get('flare.pl.res',{}), s=R2[n]; if(!s) return;
+    if(k==='slot'){ const q=s.sl[key]; const u=Math.max(0,Math.min(q[0],q[1]+d)); if(u===q[1]){ resView(d>0?'No level '+key+' slots left.':'Nothing to give back.'); return } q[1]=u }
+    else if(k==='res'){ const q=s.rs.find(r=>r[0]===key); const u=Math.max(0,Math.min(q[1],q[2]+d)); if(u===q[2]){ resView(d>0?'None left.':'Nothing to give back.'); return } q[2]=u }
+    else if(k==='hp'){ s.hp=Math.max(0,Math.min(s.max||9999,s.hp+d)) }
+    LS.set('flare.pl.res',R2); resView('Sent.'); try{ await sendUp({t:'use',id:Math.random().toString(36).slice(2,12),n,k,key,d}) }catch(e){ resView('Could not reach the DM. Tell them, and try again.') } };
+  $('#main').querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{ const [n,k,key,d]=b.dataset.use.split('|'); send(n,k,key,+d) });
+  $('#main').querySelectorAll('[data-hp]').forEach(b=>b.onclick=()=>{ const [n,sg]=b.dataset.hp.split('|'), v=Math.abs(Math.round(+$('#main').querySelector('[data-amt="'+CSS.escape(n)+'"]').value)); if(!v){ resView('Type an amount first.'); return } send(n,'hp','',v*+sg) });
+  const ra=$('#resall'); if(ra) ra.onclick=e=>{ e.preventDefault(); LS.set('flare.pl.resall',true); resView() }; const rm=$('#resmine'); if(rm) rm.onclick=e=>{ e.preventDefault(); LS.set('flare.pl.resall',false); resView() }; }
+$('#resb').onclick=()=>resView(); if(Object.keys(LS.get('flare.pl.res',{})).length) $('#resb').hidden=false;
 // ---------- prepared spells for the day ----------
 let prepBusy=false, prepT={};
 function prepView(){ VIEW='prep'; clearUrls(); $('#title').textContent='Prepare spells'; const P=LS.get('flare.pl.prep',{}), names=Object.keys(P);
