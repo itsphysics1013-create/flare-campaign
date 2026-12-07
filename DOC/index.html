@@ -92,7 +92,7 @@ function groupsFor(row){
 function present(){return S.party.filter(p=>p.on!==false)}
 function budget(){const t=[0,0,0];present().forEach(p=>{const b=D.budget[Math.min(20,Math.max(1,+p.lvl||1))]||[0,0,0];b.forEach((v,i)=>t[i]+=v)});return t}
 function assess(groups){
-  groups=groups.filter(g=>!g.ally); const xp=groups.reduce((a,g)=>a+(g.xp||D.creatures[g.name]?.xp||200)*(g.hard?2:1)*g.n,0), foes=groups.reduce((a,g)=>a+g.n,0), pcs=present().length, b=budget();
+  groups=groups.filter(g=>!g.ally); const xp=groups.reduce((a,g)=>a+gstat(g).xp*(g.hard?2:1)*g.n,0), foes=groups.reduce((a,g)=>a+g.n,0), pcs=present().length, b=budget();
   let label='No party entered', cls='muted'; if(pcs){ if(xp<=b[0]){label='Low';cls='ok'} else if(xp<=b[1]){label='Moderate';cls='ok'} else if(xp<=b[2]){label='High';cls='warn'} else {label='Beyond High: deadly risk';cls='warn'} }
   const notes=[]; if(pcs&&foes>=pcs*2) notes.push('Outnumbered two to one or worse: the foes get far more actions.');
   if(pcs>=4&&foes===1) notes.push('A single foe against '+pcs+': the party gets far more actions. Add minions or terrain.');
@@ -118,6 +118,12 @@ function scale(groups,enc,cat){
   else if(tot()<band[0]) notes.push('Still light even hardened and at the most figures the table can handle. Treat it as scenery, or add a second wave.');
   return {g,notes,changed:g.some(x=>x.n!==x.was||x.hard)};
 }
+// one place for a combatant's numbers. Named NPCs grow with the party so they are never the weaker side.
+function crNum(c){ c=String(c??1); if(c.includes('/')){const [a,b]=c.split('/');return a/b} return +c||1 }
+function gstat(g){ const c=(D.cards&&D.cards[g.name])||D.creatures[g.name]||{}; let hp=g.hp||c.hp||10, ac=g.ac||c.ac||null, xp=g.xp||c.xp||200, note=''; const cr=crNum(c.cr);
+  if(S.grow!==false&&(D.named||[]).includes(g.name)&&present().length){ const tgt=Math.min(16,partyLevel()+2); if(cr<tgt){ const st=Math.round(tgt-cr); hp=Math.round(hp*(1+0.2*st)); if(ac) ac+=Math.min(3,Math.floor(st/3)); xp=D.xpcr[String(tgt)]||xp;
+    note=g.name+' has grown with the party: treated as CR '+tgt+' (written CR '+c.cr+'), '+hp+' hit points'+(ac?', AC '+ac:'')+'. Add +'+Math.ceil(st/2)+' to its attack rolls, save DCs and damage.' } }
+  return {hp,ac,xp,ini:c.ini||0,note,named:(D.named||[]).includes(g.name)} }
 function scaled(L){ return L.fixed&&!L.rescale ? {g:L.groups.map(x=>({...x,was:x.n})),notes:[],changed:false} : scale(L.groups,D.enc[L.loc.slice(0,5)],L.row.cat) }
 function minis(groups){ return groups.map(g=>{ let need=g.n; const picks=[]; for(const f of (D.creatures[g.name]?.figs||[])){ if(need<=0) break; const use=Math.min(need,f.q); picks.push({...f,use}); need-=use; } return {...g,picks,short:need}; }); }
 function subName(id){for(const h of D.hexes){const s=h.subs.find(s=>s.id===id);if(s)return s.name}return id}
@@ -129,6 +135,7 @@ function vTonight(){
   <div class="card"><h2>Where they are</h2><select id="loc" aria-label="Location">${opts}</select>
     <p class="muted">${esc(enc?enc.terrain:'')} · ${esc(subName(S.loc))}</p>
     <p><label>Scale encounters to: <select id="tgt" aria-label="Target difficulty">${Object.entries(TGT).map(([k,v])=>`<option value="${k}"${(S.target||'mod')===k?' selected':''}>${v}</option>`).join('')}</select></label> <span class="muted">Uses the levels of the characters ticked as here.</span></p>
+    <p><label><input type="checkbox" id="grow" ${S.grow!==false?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Named NPCs grow with the party <span class="muted">(never weaker than CR = party level + 2, so they can survive to be used again)</span></label></p>
     <div class="row"><button id="roll">Roll this hex's table (3d6)</button><select id="pick" aria-label="Pick a row"><option value="">or pick a row…</option>${enc?Object.entries(enc.rows).map(([k,r])=>`<option value="${k}">${k} · ${esc(r.who)} ${esc(r.num)} · ${esc(r.mot)}</option>`).join(''):''}</select></div>
     <div id="res"></div></div>
   <div class="card"><h2>Keyed sites here</h2><div id="sitehere"></div></div>
@@ -145,14 +152,14 @@ function vTonight(){
   $('#main').querySelectorAll('[data-pac]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.pac].ac=+c.value||null; save()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
-  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere();
+  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; }
 }
 function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
   const sc=scaled(L), G=sc.g, a=assess(G), m=minis(G);
   el.innerHTML=`<h3>${L.fixed?(L.key==='site'?'From the packet':'Guaranteed'):L.total?'Rolled '+L.total:'Row '+esc(L.key)} · ${esc(L.row.cat)}</h3>${L.fixed?`<p><label><input type="checkbox" id="rs" ${L.rescale?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Change the numbers to suit the party <span class="muted">(off = as the packet wrote it)</span></label></p>`:''}
   <p class="big">${G.map(g=>g.n+' × '+esc(g.name)+(g.hard?' (hardened)':'')+(g.ally?' (ally)':'')+(g.wave?' (round '+g.wave+')':'')).join(', ')}</p>
-  ${sc.changed?`<p class="muted">Scaled for ${present().length} characters. The table as written gave ${L.groups.map(g=>g.n+' × '+esc(g.name)).join(', ')}.</p>`:''}${sc.notes.map(n=>`<p class="warn">${esc(n)}</p>`).join('')}<p>Doing: <b>${esc(L.row.mot||'not stated')}</b></p>
+  ${sc.changed?`<p class="muted">Scaled for ${present().length} characters. The table as written gave ${L.groups.map(g=>g.n+' × '+esc(g.name)).join(', ')}.</p>`:''}${sc.notes.map(n=>`<p class="warn">${esc(n)}</p>`).join('')}${G.map(g=>gstat(g).note).filter(Boolean).map(n=>`<p class="warn">${esc(n)}</p>`).join('')}<p>Doing: <b>${esc(L.row.mot||'not stated')}</b></p>
   ${L.fixed?'':`<div style="border-left:4px solid var(--red);padding:.3em .8em;background:#fff;margin:.5em 0"><span class="muted">Read aloud</span><br>${esc(describe(L,G).read)}</div>`}
   <p>Difficulty for those present: <span class="${a.cls}">${a.label}</span> <span class="muted">(${a.xp} XP against budget ${a.b.join(' / ')} low / moderate / high)</span></p>
   ${a.notes.map(n=>`<p class="warn">${esc(n)}</p>`).join('')}
@@ -410,7 +417,7 @@ function rollExpr(expr,crit){ const src=String(expr).replace(/\s+/g,'').toLowerC
 function initStart(){ const L=S.last; if(!L) return; const sc=scaled(L), G=sc.g, W=S.wave||{on:false,round:3}; let id=1; const list=[];
   present().forEach(p=>list.push({id:id++,n:p.name,k:'pc',init:null,hp:p.hp??p.max??0,max:p.max||0,ac:p.ac??null}));
   const tot=G.reduce((a,g)=>a+g.n,0); let wc=W.on&&tot>=2?Math.max(1,Math.round(tot*0.4)):0, idx=0;
-  G.forEach(g=>{ const c=(g.xp&&D.cards&&D.cards[g.name])||D.creatures[g.name]||{}; for(let i=1;i<=g.n;i++){ idx++; const hp=g.hp||Math.round((c.hp||10)*(g.hard?1.5:1)); list.push({id:id++,n:g.name+(g.ally?' (ally) ':' ')+i,base:g.name,k:'foe',ally:g.ally||undefined,init:1+Math.floor(Math.random()*20)+(c.ini||0),hp,max:hp,ac:g.ac||c.ac||null,wave:g.wave||(idx>tot-wc?W.round:0)}); } });
+  G.forEach(g=>{ const st=gstat(g); for(let i=1;i<=g.n;i++){ idx++; const hp=Math.round(st.hp*(g.hard?1.5:1)); list.push({id:id++,n:g.name+(g.ally?' (ally)':'')+(g.n>1||!st.named?' '+i:''),base:g.name,k:'foe',ally:g.ally||undefined,named:st.named||undefined,init:1+Math.floor(Math.random()*20)+st.ini,hp,max:hp,ac:st.ac,wave:g.wave||(idx>tot-wc?W.round:0)}); } });
   S.init={on:true,round:1,turn:0,list,reveal:{},loc:L.loc,eff:[],eid:1}; S.pend=null; S.jeffLast=''; S.init.tstart=Date.now(); S.init.times={}; sortInit(); logEv('Initiative started at '+L.loc+': '+G.map(g=>g.n+' × '+g.name).join(', ')); save(); pubInit(); }
 function activeList(){ const I=S.init; return I.list.filter(x=>!x.wave||x.wave<=I.round) }
 function sortInit(){ const I=S.init, cur=activeList()[I.turn]?.id; I.list.sort((a,b)=>(b.init??-99)-(a.init??-99)||(a.k==='pc'?-1:1)); if(cur!=null){const i=activeList().findIndex(x=>x.id===cur); if(i>=0) I.turn=i} }
@@ -446,7 +453,7 @@ function calcDamage(x,amount,type){ const why=[]; let v=amount; const ps=x.k==='
   if(type&&vul){ v=v*2; why.push('Vulnerable to '+type+' (stat block): doubled') }
   effs.forEach(e=>{ if(e.note&&/damage/i.test(e.note)) why.push(e.name+': '+e.note+' (apply by hand)') });
   return {final:v,why}; }
-function applyDamage(x,v,label){ const I=S.init; if(x.thp>0&&v>0){ const soak=Math.min(x.thp,v); x.thp-=soak; v-=soak; logEv(x.n+': '+soak+' damage absorbed by temporary hit points ('+x.thp+' left)'); S.flash=x.n+': '+soak+' absorbed by temporary hit points.' } x.hp=Math.max(0,x.hp-v); logEv(x.n+' takes '+v+' '+(label||'')+' damage ('+x.hp+'/'+x.max+')'); if(x.k==='pc'&&x.down&&x.dy&&!x.dy.dead&&v>0&&x.hp===0){ deathFail(x,S.critHit?2:1,'took damage while at 0 hit points'+(S.critHit?' (a critical hit counts twice)':'')); }
+function applyDamage(x,v,label){ const I=S.init; if(x.thp>0&&v>0){ const soak=Math.min(x.thp,v); x.thp-=soak; v-=soak; logEv(x.n+': '+soak+' damage absorbed by temporary hit points ('+x.thp+' left)'); S.flash=x.n+': '+soak+' absorbed by temporary hit points.' } x.hp=Math.max(0,x.hp-v); logEv(x.n+' takes '+v+' '+(label||'')+' damage ('+x.hp+'/'+x.max+')'); if(x.k==='foe'&&x.named&&v>0){ if(x.hp===0) alertDM(x.n.trim()+' is at 0 hit points.\nNamed NPC: decide now whether they are dead, captured or got away, before the fight moves on.'); else if(!x.halfTold&&x.hp<=x.max/2){ x.halfTold=true; alertDM(x.n.trim()+' is at half hit points or less.\nIf this NPC is needed later, have them withdraw now. Your packets have named NPCs leave at half.') } } if(x.k==='pc'&&x.down&&x.dy&&!x.dy.dead&&v>0&&x.hp===0){ deathFail(x,S.critHit?2:1,'took damage while at 0 hit points'+(S.critHit?' (a critical hit counts twice)':'')); }
   if(x.hp===0&&!x.down){ x.down=true; logEv(x.n+' went down in round '+I.round); if(x.alt>=10) S.fall={who:x.id,ft:x.alt}; endConc(x.id,x.n+' went down');
     if(x.k==='pc'){ const pc=pcOf(x)||{}; pc.hp=0; pc.drops=(pc.drops||0)+1; x.dy={s:0,stable:false}; const dc=Math.min(19,13+2*(pc.drops-1)), lvl=+pc.lvl||1;
       alertDM(x.n+' drops to 0 hit points and is dying.\n\nRule 1.14: prone, drops what is held, incapacitated; fails Strength and Dexterity saves; attacks against have advantage and a melee hit is a critical hit. Can crawl 5 feet and speak.\nRule 2.2: gains one level of exhaustion once stabilized or healed.\nDeath saves are private (rule 4.1) and failures stay for the rest of the day; four failures is death.'+((pc.dfail||0)?'\nFailures already carried today: '+pc.dfail+'.':''));
