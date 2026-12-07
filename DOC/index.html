@@ -92,7 +92,7 @@ function groupsFor(row){
 function present(){return S.party.filter(p=>p.on!==false)}
 function budget(){const t=[0,0,0];present().forEach(p=>{const b=D.budget[Math.min(20,Math.max(1,+p.lvl||1))]||[0,0,0];b.forEach((v,i)=>t[i]+=v)});return t}
 function assess(groups){
-  groups=groups.filter(g=>!g.ally); const xp=groups.reduce((a,g)=>a+(D.creatures[g.name]?.xp||200)*(g.hard?2:1)*g.n,0), foes=groups.reduce((a,g)=>a+g.n,0), pcs=present().length, b=budget();
+  groups=groups.filter(g=>!g.ally); const xp=groups.reduce((a,g)=>a+(g.xp||D.creatures[g.name]?.xp||200)*(g.hard?2:1)*g.n,0), foes=groups.reduce((a,g)=>a+g.n,0), pcs=present().length, b=budget();
   let label='No party entered', cls='muted'; if(pcs){ if(xp<=b[0]){label='Low';cls='ok'} else if(xp<=b[1]){label='Moderate';cls='ok'} else if(xp<=b[2]){label='High';cls='warn'} else {label='Beyond High: deadly risk';cls='warn'} }
   const notes=[]; if(pcs&&foes>=pcs*2) notes.push('Outnumbered two to one or worse: the foes get far more actions.');
   if(pcs>=4&&foes===1) notes.push('A single foe against '+pcs+': the party gets far more actions. Add minions or terrain.');
@@ -150,7 +150,7 @@ function vTonight(){
 function encounter(key,total){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; S.last={loc:S.loc,key,total,row,groups:groupsFor(row)}; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
   const sc=scaled(L), G=sc.g, a=assess(G), m=minis(G);
-  el.innerHTML=`<h3>${L.fixed?'Guaranteed':L.total?'Rolled '+L.total:'Row '+esc(L.key)} · ${esc(L.row.cat)}</h3>${L.fixed?`<p><label><input type="checkbox" id="rs" ${L.rescale?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Change the numbers to suit the party <span class="muted">(off = as the packet wrote it)</span></label></p>`:''}
+  el.innerHTML=`<h3>${L.fixed?(L.key==='site'?'From the packet':'Guaranteed'):L.total?'Rolled '+L.total:'Row '+esc(L.key)} · ${esc(L.row.cat)}</h3>${L.fixed?`<p><label><input type="checkbox" id="rs" ${L.rescale?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Change the numbers to suit the party <span class="muted">(off = as the packet wrote it)</span></label></p>`:''}
   <p class="big">${G.map(g=>g.n+' × '+esc(g.name)+(g.hard?' (hardened)':'')+(g.ally?' (ally)':'')+(g.wave?' (round '+g.wave+')':'')).join(', ')}</p>
   ${sc.changed?`<p class="muted">Scaled for ${present().length} characters. The table as written gave ${L.groups.map(g=>g.n+' × '+esc(g.name)).join(', ')}.</p>`:''}${sc.notes.map(n=>`<p class="warn">${esc(n)}</p>`).join('')}<p>Doing: <b>${esc(L.row.mot||'not stated')}</b></p>
   ${L.fixed?'':`<div style="border-left:4px solid var(--red);padding:.3em .8em;background:#fff;margin:.5em 0"><span class="muted">Read aloud</span><br>${esc(describe(L,G).read)}</div>`}
@@ -185,9 +185,35 @@ function renderSiteHere(){ const el=$('#sitehere'); if(!el) return; const L=site
 function vSites(){ const groups={}; (D.sites||[]).forEach(x=>(groups[x.group]=groups[x.group]||[]).push(x)); const cur=(D.sites||[]).find(x=>x.id===S.site), lvl=partyLevel();
   $('#main').innerHTML=`<div class="card"><h2>Sites and encounter packets</h2><div class="row"><select id="sitesel" aria-label="Packet" style="min-width:18em"><option value="">Choose a packet…</option>${['Keyed sites','Emberdeep and the under-road','Regalport','Reference'].filter(g=>groups[g]).map(g=>`<optgroup label="${g}">${groups[g].map(x=>`<option value="${x.id}"${x.id===S.site?' selected':''}>${esc((x.at?x.at+' · ':'')+x.title)}</option>`).join('')}</optgroup>`).join('')}</select>${cur?`<a class="muted" href="app/sites/${cur.id}/index.html?lvl=${lvl}" target="_blank" rel="noopener">Open in its own window</a>${cur.at?`<button class="alt small" id="sitego">Move the party to ${esc(cur.at.length>5?cur.at:cur.at+'-01')}</button>`:''}`:''}</div>
     <p class="muted">Your own packets, as written. Rows for the party's level (${lvl}, from the characters ticked as here) are marked in each level table; change the level in the bar to look ahead.</p></div>
+    <div class="card" id="forcecard" hidden><h2>Set up a fight from this packet</h2><div id="force"></div></div>
     ${cur?`<iframe title="${esc(cur.title)}" src="app/sites/${cur.id}/index.html?lvl=${lvl}" style="width:100%;height:78vh;border:1px solid var(--line,#c9b79c);background:#fff"></iframe>`:''}`;
-  $('#sitesel').onchange=e=>{S.site=e.target.value;save();vSites()};
+  $('#sitesel').onchange=e=>{S.site=e.target.value;S.force=null;save();vSites()}; renderForce();
   const g=$('#sitego'); if(g) g.onclick=()=>{S.loc=cur.at.length>5?cur.at:cur.at+'-01';save();show('tonight')}; }
+// --- a level row clicked inside a packet: read who is in it and offer to set up the fight ---
+const NUMWORD={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
+function statOf(name){ const c=D.cards[name], e=D.creatures[name]; return c?{...c,src:'card'}:e?{cr:e.cr,xp:e.xp,hp:e.hp,ac:e.ac,src:'hex tables'}:null }
+function parseForce(text){ let t=' '+text.toLowerCase().replace(/[~≈]\s*[\d,]+/g,' ')+' '; const out=[];
+  for(const [al,name] of D.falias){ const re=new RegExp('(?:(\\d+|'+Object.keys(NUMWORD).join('|')+')\\s+(?:[a-z’\'-]+\\s+){0,2}?)?\\b'+al.replace(/[-/\\^$*+?.()|[\]{}]/g,'\\$&')+'\\b'); const m=re.exec(t); if(!m) continue;
+    const n=m[1]?(+m[1]||NUMWORD[m[1]]||1):1; t=t.slice(0,m.index)+' '.repeat(m[0].length)+t.slice(m.index+m[0].length); if(!out.some(o=>o.name===name)) out.push({name,n,pos:m.index}); }
+  return out.sort((a,b)=>a.pos-b.pos).map(({name,n})=>({name,n})); }
+addEventListener('message',e=>{ if(e.origin!==location.origin||!e.data||e.data.t!=='force') return; S.force={site:S.site,level:e.data.level,room:e.data.room,text:e.data.text,rows:parseForce(e.data.text)}; save(); renderForce(); const c=$('#forcecard'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}) });
+function renderForce(){ const card=$('#forcecard'), el=$('#force'); if(!card) return; const F=S.force; if(!F||F.site!==S.site){ card.hidden=true; return } card.hidden=false;
+  const names=[...new Set([...Object.keys(D.cards),...Object.keys(D.creatures)])].sort();
+  el.innerHTML=`<p><b>${esc(F.room||'This packet')}</b> · level ${esc(F.level)} row<br><span class="muted">${esc(F.text)}</span></p>
+   ${F.rows.length?'':'<p class="warn">No one in that row matched a stat block. Add lines by hand if there is a fight here.</p>'}
+   <table><thead><tr><th>Number</th><th>Who</th><th>Hit points</th><th>AC</th><th>Stats from</th><th></th></tr></thead><tbody>${F.rows.map((r,i)=>{const st=statOf(r.name);return `<tr><td><input type="number" min="1" max="40" value="${r.n}" data-fn="${i}" style="width:4.5em" aria-label="Number"></td><td><input list="fnames" value="${esc(r.name)}" data-fw="${i}" aria-label="Who" style="min-width:14em"></td><td><input type="number" min="1" value="${r.hp||st?.hp||''}" data-fh="${i}" style="width:5em" aria-label="Hit points"></td><td><input type="number" min="1" value="${r.ac||st?.ac||''}" data-fa="${i}" style="width:4.5em" aria-label="Armor Class"></td><td>${st?(st.src==='card'?'your creature card':'hex-table stat block')+' · CR '+esc(st.cr):'<span class="tag s">no stat block</span>'}</td><td><button class="alt small" data-fx="${i}">Remove</button></td></tr>`}).join('')}</tbody></table>
+   <datalist id="fnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+   <p class="muted">Read off the row you clicked; check it before you start. Where a row gives alternatives ("this OR that"), remove the side you are not using.</p>
+   <div class="row"><button id="fgo">Set up this fight</button><button class="alt" id="fadd">Add a line</button><button class="alt" id="fclose">Close</button></div>`;
+  const read=()=>{ F.rows=F.rows.map((r,i)=>({name:el.querySelector(`[data-fw="${i}"]`).value.trim()||r.name,n:Math.max(1,+el.querySelector(`[data-fn="${i}"]`).value||1),hp:+el.querySelector(`[data-fh="${i}"]`).value||undefined,ac:+el.querySelector(`[data-fa="${i}"]`).value||undefined})); save() };
+  el.querySelectorAll('[data-fw]').forEach(x=>x.onchange=()=>{ read(); const i=+x.dataset.fw; delete F.rows[i].hp; delete F.rows[i].ac; save(); renderForce() });
+  el.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{ read(); F.rows.splice(+b.dataset.fx,1); save(); renderForce() });
+  $('#fadd').onclick=()=>{ read(); F.rows.push({name:'',n:1}); save(); renderForce() };
+  $('#fclose').onclick=()=>{ S.force=null; save(); renderForce() };
+  $('#fgo').onclick=()=>{ read(); const g=F.rows.filter(r=>r.name).map(r=>({name:r.name,n:r.n,hp:r.hp,ac:r.ac,xp:statOf(r.name)?.xp})); if(!g.length){ $('#fgo').textContent='Add at least one line first'; return }
+    const site=(D.sites||[]).find(x=>x.id===F.site); if(site?.at&&S.loc.slice(0,5)!==site.at.slice(0,5)) S.loc=site.at.length>5?site.at:site.at+'-01';
+    S.last={loc:S.loc,key:'site',total:0,fixed:true,row:{cat:(site?.title||'Packet')+' · level '+F.level,mot:F.room||'',who:'',num:''},groups:g}; logEv('Packet fight set up at '+S.loc+': '+(site?.title||'')+' · '+(F.room||'')+' · '+g.map(x=>x.n+' × '+x.name).join(', ')); save(); show('tonight'); setTimeout(()=>{const r=$('#res'); if(r) r.scrollIntoView({block:'start'})},50) };
+}
 // ---------- Guaranteed set pieces: one per hex, fixed to a sub-hex, run once ----------
 function renderSet(){ const el=$('#sp'); if(!el) return; S.sp=S.sp||{}; const hex=S.loc.slice(0,5), id=Object.keys(D.sets).find(k=>k.startsWith(hex)), T=D.sets[id];
   if(!T){ el.innerHTML='<p class="muted">This hex has no guaranteed encounter.</p>'; return }
@@ -384,7 +410,7 @@ function rollExpr(expr,crit){ const src=String(expr).replace(/\s+/g,'').toLowerC
 function initStart(){ const L=S.last; if(!L) return; const sc=scaled(L), G=sc.g, W=S.wave||{on:false,round:3}; let id=1; const list=[];
   present().forEach(p=>list.push({id:id++,n:p.name,k:'pc',init:null,hp:p.hp??p.max??0,max:p.max||0,ac:p.ac??null}));
   const tot=G.reduce((a,g)=>a+g.n,0); let wc=W.on&&tot>=2?Math.max(1,Math.round(tot*0.4)):0, idx=0;
-  G.forEach(g=>{ const c=D.creatures[g.name]||{}; for(let i=1;i<=g.n;i++){ idx++; const hp=g.hp||Math.round((c.hp||10)*(g.hard?1.5:1)); list.push({id:id++,n:g.name+(g.ally?' (ally) ':' ')+i,base:g.name,k:'foe',ally:g.ally||undefined,init:1+Math.floor(Math.random()*20)+(c.ini||0),hp,max:hp,ac:g.ac||c.ac||null,wave:g.wave||(idx>tot-wc?W.round:0)}); } });
+  G.forEach(g=>{ const c=(g.xp&&D.cards&&D.cards[g.name])||D.creatures[g.name]||{}; for(let i=1;i<=g.n;i++){ idx++; const hp=g.hp||Math.round((c.hp||10)*(g.hard?1.5:1)); list.push({id:id++,n:g.name+(g.ally?' (ally) ':' ')+i,base:g.name,k:'foe',ally:g.ally||undefined,init:1+Math.floor(Math.random()*20)+(c.ini||0),hp,max:hp,ac:g.ac||c.ac||null,wave:g.wave||(idx>tot-wc?W.round:0)}); } });
   S.init={on:true,round:1,turn:0,list,reveal:{},loc:L.loc,eff:[],eid:1}; S.pend=null; S.jeffLast=''; S.init.tstart=Date.now(); S.init.times={}; sortInit(); logEv('Initiative started at '+L.loc+': '+G.map(g=>g.n+' × '+g.name).join(', ')); save(); pubInit(); }
 function activeList(){ const I=S.init; return I.list.filter(x=>!x.wave||x.wave<=I.round) }
 function sortInit(){ const I=S.init, cur=activeList()[I.turn]?.id; I.list.sort((a,b)=>(b.init??-99)-(a.init??-99)||(a.k==='pc'?-1:1)); if(cur!=null){const i=activeList().findIndex(x=>x.id===cur); if(i>=0) I.turn=i} }
