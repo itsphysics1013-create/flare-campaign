@@ -48,7 +48,7 @@ function lazy(root,keys){ const io=new IntersectionObserver(es=>es.forEach(async
     try{const b=await getBlob(root,keys,im.dataset.f); const u=URL.createObjectURL(new Blob([b],{type:/\.png$/i.test(im.dataset.f)?'image/png':'image/jpeg'})); urls.push(u); im.src=u}catch(err){im.alt='Could not load this picture.'} }),{rootMargin:'300px'});
   document.querySelectorAll('img[data-f]').forEach(i=>io.observe(i)); }
 function clearUrls(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
-async function start(pk){ PK=pk; INDEX=await getJson('',PK,'index.json'); Object.assign(HEXKEYS,INDEX.open); $('#lock').hidden=true; $('#app').hidden=false; home(); listen(); }
+async function start(pk){ PK=pk; INDEX=await getJson('',PK,'index.json'); Object.assign(HEXKEYS,INDEX.open); $('#lock').hidden=true; $('#app').hidden=false; home(); drawCal(); listen(); }
 // ---------- live updates from the DM ----------
 let INIT=null, VIEW='home';
 async function openMsg(b64s){ const buf=b64d(b64s), key=await crypto.subtle.importKey('raw',b64d(INDEX.relay.k),'AES-GCM',false,['decrypt']);
@@ -61,6 +61,7 @@ async function handle(m,live){
   else if(m.t==='ans'&&live){ if(!document.getElementById('nok')){ $('#askbox').hidden=true; nextNote() } }
   else if(m.t==='prep'){ const P=LS.get('flare.pl.prep',{}); P[m.n]={max:m.max,list:m.list,always:m.always||[],sel:m.sel||[],lock:!!m.lock,day:m.day}; LS.set('flare.pl.prep',P); $('#prepb').hidden=false; if(VIEW==='prep') prepView(); }
   else if(m.t==='prepset'){ const P=LS.get('flare.pl.prep',{}); if(P[m.n]){ P[m.n].sel=m.sel||[]; P[m.n].lock=!!m.lock; LS.set('flare.pl.prep',P); if(VIEW==='prep'&&!prepBusy) prepView(); } }
+  else if(m.t==='cal'){ LS.set('flare.pl.cal',m.d); drawCal(); }
   else if(m.t==='loc'){ HERE=m.h; LS.set('flare.pl.here',HERE); if(VIEW==='home') home(); }
   else if(m.t==='note'&&live){ NQ.push(m.text); nextNote() }
   else if(m.t==='cre'){ const got=LS.get('flare.pl.sight',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'cr/'+m.c+'.json'); got.push({c:m.c,imgs:j.imgs}); LS.set('flare.pl.sight',got)}catch(e){return} } if(live) sightings('New sighting.'); }
@@ -85,6 +86,12 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textCon
 // ---------- the explored map: nothing is drawn until the party has been there or seen it ----------
 const HEXPOS={'01':[1,0],'02':[2,0],'03':[3,0],'04':[4,0],'05':[1.5,1],'06':[2.5,1],'07':[3.5,1],'08':[4.5,1],'09':[1,2],'10':[2,2],'11':[3,2],'12':[4,2],'13':[5,2],'14':[-0.5,3],'15':[0.5,3],'16':[1.5,3],'17':[2.5,3],'18':[3.5,3],'19':[0,4],'20':[1,4],'21':[2,4],'22':[3,4],'23':[0.5,5],'24':[1.5,5],'25':[2.5,5]};
 let HERE=LS.get('flare.pl.here',''), mapGen=0;
+// the date and the countdown, as the DM last sent it. Day 1 is 1 Eyre, the day of sailing.
+function drawCal(){ const d=LS.get('flare.pl.cal',null); let el=document.getElementById('calbar'); if(d==null){ if(el) el.remove(); return }
+  if(!el){ el=document.createElement('div'); el.id='calbar'; el.setAttribute('role','status'); el.style.cssText='text-align:center;padding:.35em .6em;font-size:.95em;background:#efe2c8;border-bottom:1px solid #c9b79c'; const h=document.querySelector('#app header'); h.parentNode.insertBefore(el,h.nextSibling) }
+  const M=['Zarantyr','Olarune','Therendor','Eyre','Dravago','Nymm','Lharvion','Barrakas','Rhaan','Sypheros','Aryth','Vult'], W=['Sul','Mol','Zol','Wir','Zor','Far','Sar'], a=3*28+(d-1), r=((a%336)+336)%336, dom=r%28+1, n=x=>x+' day'+(x===1?'':'s');
+  const tail=d<=0?n(1-d)+' until we sail':d<6?'Day '+d+' at sea · '+n(6-d)+' to landfall':d<28?'Day '+d+' of 28 · the hull is due in '+n(28-d):d===28?'Day 28 · the hull is due today':'Day '+d+' · the hull was due '+n(d-28)+' ago';
+  el.textContent=W[(dom-1)%7]+', '+dom+' '+M[Math.floor(r/28)]+' '+(998+Math.floor(a/336))+' YK · '+tail; }
 async function mapInfo(h){ const C=LS.get('flare.pl.map',{}); if(C[h]) return C[h]; try{ const m=await getJson('h/'+h+'/',HEXKEYS[h],'m.json'); C[h]={img:(m.subs.find(x=>x.imgs.length)||{imgs:[]}).imgs[0]||'',spy:m.spy.map(x=>({to:String(x.to).slice(0,2),f:x.f})).filter(x=>/^\d\d$/.test(x.to))}; LS.set('flare.pl.map',C); return C[h] }catch(e){ return {img:'',spy:[]} } }
 async function home(){ VIEW='home'; clearUrls(); const gen=++mapGen; $('#title').textContent='The Flare'; const visited=INDEX.hexes.filter(h=>HEXKEYS[h]&&HEXPOS[h]);
   $('#main').innerHTML='<div class="mapwrap"><svg id="map" viewBox="0 0 700 560" role="img" aria-label="Map of what the company has explored"></svg></div><p class="muted">Bright hexes are explored: tap one for its pictures. Dim hexes have only been seen from a distance. Everything else is unknown.</p><p><button class="alt" id="words">Enter a hex word</button></p>';
