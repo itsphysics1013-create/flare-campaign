@@ -35,7 +35,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 let KEYS=null, D=null;
 const SKEY='flare.shell.v1', APPKEYS=['flare.shell.v1','flare.sheets.v1','trebaz.watchbook.v1','eberron-encounter-planner-v1','tsPre'];
 let S=Object.assign({party:[],loc:'TS-14-01',pull:[],tomb:{},given:{},last:null},store.get(SKEY,{}));
-const save=()=>{ store.set(SKEY,S); try{ resSync() }catch(e){} try{ partyOut() }catch(e){} };
+const save=()=>{ store.set(SKEY,S); try{ resSync() }catch(e){} try{ partyOut() }catch(e){} try{ sndAuto() }catch(e){} };
 
 async function unwrap(pass,kf){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
@@ -143,7 +143,7 @@ function vTonight(){
     <div id="res"></div></div>
   <div class="card"><h2>Weather today</h2><div id="wx"></div></div>
    <div class="card"><h2>Scaled folk and props here</h2><div id="deleg"></div></div>
-   <div class="card"><h2>Background sound</h2><div id="amb"></div></div>
+   <div class="card"><h2>Background sound</h2><div id="snd"></div><hr style="border:0;border-top:1px solid var(--line);margin:.8em 0"><div id="amb"></div></div>
   <div class="card"><h2>Audio for this place</h2><div id="audhere"></div></div>
   <div class="card"><h2>Keyed sites here</h2><div id="sitehere"></div></div>
   <div class="card"><h2>Downtime</h2><div id="down"></div></div>
@@ -162,10 +162,10 @@ function vTonight(){
   $('#main').querySelectorAll('[data-pac]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.pac].ac=+c.value||null; save()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
-  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); renderAud(); renderAmb(); renderCal(); renderChk(); renderDown(); { const q=$('#qsgo'); if(q) q.onclick=qsTimer } { const es=$('#escal'); if(es) es.onchange=e=>{ S.escal=e.target.checked; save() } } renderWx(); renderLoot(); renderDeleg(); resSync(true); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; } { const gt=$('#growt'); if(gt) gt.onchange=e=>{S.growT=e.target.checked;save();renderRes()}; }
+  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); renderAud(); renderAmb(); renderSnd(); if(!SNDX.length) sndLoad(); renderCal(); renderChk(); renderDown(); { const q=$('#qsgo'); if(q) q.onclick=qsTimer } { const es=$('#escal'); if(es) es.onchange=e=>{ S.escal=e.target.checked; save() } } renderWx(); renderLoot(); renderDeleg(); resSync(true); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; } { const gt=$('#growt'); if(gt) gt.onchange=e=>{S.growT=e.target.checked;save();renderRes()}; }
 }
 function encounter(key,total,rr){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; const again=!!rr&&S.last&&S.last.loc===S.loc&&S.last.key===key&&!S.last.fixed; S.seen=S.seen||{}; const sk=S.loc.slice(0,5)+'|'+key; if(!again) S.seen[sk]=(S.seen[sk]||0)+1; const nth=S.seen[sk];
-  S.last={loc:S.loc,key,total,row,groups:groupsFor(row),nth,obj:again?S.last.obj:0}; if(S.escal&&(S.target||'mod')!=='asis') S.last.tgt=nth<=1?'low':nth===2?'mod':'high'; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
+  S.last={loc:S.loc,key,total,row,groups:groupsFor(row),nth,obj:again?S.last.obj:0}; S.tense=S.loc; if(S.escal&&(S.target||'mod')!=='asis') S.last.tgt=nth<=1?'low':nth===2?'mod':'high'; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
 function renderRes(){ const el=$('#res'); if(!el) return; const L=S.last; if(!L||L.loc!==S.loc){el.innerHTML='';return}
   const sc=scaled(L), G=sc.g, a=assess(G), m=minis(G);
   el.innerHTML=`<h3>${L.fixed?(L.key==='site'?'From the packet':'Guaranteed'):L.total?'Rolled '+L.total:'Row '+esc(L.key)} · ${esc(L.row.cat)}</h3>${L.fixed?`<p><label><input type="checkbox" id="rs" ${L.rescale?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Change the numbers to suit the party <span class="muted">(off = as the packet wrote it)</span></label></p>`:''}
@@ -239,8 +239,8 @@ function ambPlay(k){ S.amb=Object.assign({own:{},follow:true},S.amb||{}); S.amb.
   box.innerHTML=`<div style="display:flex;gap:.6em;align-items:center;justify-content:space-between"><span>♪ ${esc(AMB[k][0])}</span><button id="ambx" class="alt small" style="min-height:0;padding:.1em .5em">Stop</button></div><iframe title="Background sound" width="220" height="124" style="border:0;display:block;margin-top:4px" allow="autoplay; encrypted-media" src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&controls=1"></iframe>`;
   document.getElementById('ambx').onclick=()=>{ ambPlay(''); renderAmb() }; }
 function renderAmb(){ const el=$('#amb'); if(!el) return; const A=S.amb=Object.assign({own:{},follow:true},S.amb||{}), terr=D.enc[S.loc.slice(0,5)]?.terrain||'', want=AMBT[terr]||'jungle';
-  if(A.follow&&A.on&&A.auto&&A.on!==want){ A.on=want; ambPlay(want) } else if(A.on&&!document.getElementById('ambbox')) ambPlay(A.on);
-  el.innerHTML=`<p class="muted">A looping YouTube sound bed, played on this device (put it through your table speaker). It keeps playing while you change tabs. This hex is ${esc(terr||'not set')}: suggested <b>${esc(AMB[want][0])}</b>.</p>
+  if(S.snd&&S.snd.follow&&SNDX.length){ } else if(A.follow&&A.on&&A.auto&&A.on!==want){ A.on=want; ambPlay(want) } else if(A.on&&!document.getElementById('ambbox')) ambPlay(A.on);
+  el.innerHTML=`<p class="muted"><b>Or, without files:</b> a looping YouTube sound bed, played on this device (put it through your table speaker). It keeps playing while you change tabs. This hex is ${esc(terr||'not set')}: suggested <b>${esc(AMB[want][0])}</b>.</p>
    <div class="row"><button id="ambgo">Play for this hex</button>${A.on?'<button class="alt" id="ambstop">Stop</button>':''}<label><input type="checkbox" id="ambf" ${A.follow?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> Change by itself when the party moves to different ground</label></div>
    <div class="row" style="margin-top:.4em">${Object.keys(AMB).map(k=>`<button class="${A.on===k?'':'alt'} small" data-amb="${k}">${esc(AMB[k][0])}</button>`).join('')}</div>
    <details style="margin-top:.5em"><summary>Use a different video for a scene</summary><p class="muted">Paste any YouTube link. If a video shows "playback unavailable", its owner has blocked it from playing inside other pages: paste another one, or open it in its own tab.</p>
@@ -377,6 +377,76 @@ function partyOut(force){ const list=S.party.map(p=>{ const classes=[]; String(p
   if(!force&&j===PARTYLAST) return false; const first=PARTYLAST===null&&localStorage.getItem('flare.party.v1')===JSON.stringify({list}); PARTYLAST=j;
   try{ localStorage.setItem('flare.party.v1',JSON.stringify({list})) }catch(e){ return false }
   if(!first||force) ['planner','island'].forEach(id=>{ const f=document.getElementById('fr-'+id); if(f&&f.hidden) f.remove() }); return true; }
+// ---------- sound that follows the situation (your own files, kept in this browser) ----------
+const SCN={battle:'Fight',battle_sea:'Fight at sea',tense:'Trouble close (before a fight)',tavern:'Tavern',harbor:'Harbour',cove:'Ship at anchor / cove',beach:'Beach and surf',
+ jungle:'Jungle by day',jungle_night:'Jungle at night',creek:'Running water',rain:'Rain',rain_light:'Light rain',rain_night:'Rain at night',wind:'Wind on high ground',mountain:'Mountain',
+ swamp:'Swamp',ruins:'Ruins',ruins_rain:'Ruins in rain',village:'Village in the jungle',volcano:'Volcanic ground',volcano_in:'Inside the volcano',dungeon:'Underground',haunted:'Haunted ground',hell:'The Churning Day',sfx:'One-shot effect',none:'Not used'};
+const SCNRX=[['sfx',/war horn|sound effect/],['battle_sea',/naval battle/],['battle',/ambush|battle|combat|fight/],['tense',/tense|expedition/],['hell',/\bhell\b|avernus|agony/],['tavern',/tavern|inn\b/],['harbor',/harbou?r|port\b/],
+ ['haunted',/haunted|spooky|ominous|spirits/],['ruins_rain',/rainy abandoned|abandoned city/],['ruins',/ruin|forsaken|abandoned/],['village',/dungrunglung|village/],['swamp',/swamp|marsh|bog/],
+ ['volcano_in',/inside a volcano|magma|lava/],['volcano',/volcan/],['dungeon',/dungeon|pyramid|crypt|tomb|cave/],['jungle_night',/jungle at night/],['creek',/creek|stream|running water/],['cove',/cove|idle ship/],
+ ['rain_night',/rain.*night/],['rain_light',/light rain/],['jungle',/jungle|rainforest/],['rain',/\brain/],['wind',/windy|hilltop|breeze/],['mountain',/mountain/],['beach',/beach|shore|sea ambience|waves|ocean/]];
+function sndGuess(name){ const n=name.toLowerCase().replace(/[_\-]+/g,' ').replace(/\s+/g,' '); for(const [k,rx] of SCNRX) if(rx.test(n)) return k; return 'none' }
+let SNDX=[], sndA=null, sndNow=null, sndPos={}, sndPrevFight=false, sndDb=null;
+function sndOpen(){ return sndDb?Promise.resolve(sndDb):new Promise((res,rej)=>{ const r=indexedDB.open('flare-sound',1); r.onupgradeneeded=()=>{ r.result.createObjectStore('files'); r.result.createObjectStore('meta') }; r.onsuccess=()=>{ sndDb=r.result; res(sndDb) }; r.onerror=()=>rej(r.error) }) }
+function sndTx(store,mode,fn){ return sndOpen().then(db=>new Promise((res,rej)=>{ const t=db.transaction(store,mode), q=fn(t.objectStore(store)); t.oncomplete=()=>res(q&&q.result); t.onerror=()=>rej(t.error); t.onabort=()=>rej(t.error) })) }
+async function sndLoad(){ try{ const all=await sndTx('meta','readonly',s=>s.getAll()); SNDX=(all||[]).sort((a,b)=>a.name.localeCompare(b.name)) }catch(e){ SNDX=[] } if($('#snd')) renderSnd(); sndAuto() }
+async function sndAdd(files,say){ let n=0; try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist() }catch(e){}
+  for(const f of files){ if(!/^audio\//.test(f.type)&&!/\.(mp3|ogg|oga|m4a|aac|wav|flac|opus)$/i.test(f.name)){ continue } say('Storing '+(n+1)+' of '+files.length+': '+f.name);
+    try{ await sndTx('files','readwrite',s=>s.put(f,f.name)); const old=SNDX.find(x=>x.name===f.name), m={name:f.name,size:f.size,scene:old?old.scene:sndGuess(f.name)}; await sndTx('meta','readwrite',s=>s.put(m,f.name)); n++ }
+    catch(e){ say('Could not store '+f.name+': this browser is out of room. '+n+' stored.'); await sndLoad(); return } }
+  await sndLoad(); say(n?n+' file'+(n>1?'s':'')+' stored on this computer.':'No sound files in that selection. If they are in a .zip, unzip it first.') }
+function sndHave(k){ return SNDX.filter(x=>x.scene===k) }
+function sndWant(){ const r=sndWant0(), fight=!!(S.init&&S.init.on); return !fight&&S.tense&&S.tense===S.loc?[['tense'].concat(r[0]),'an encounter is on the table']:r }
+function sndWant0(){ const d=(S.cal||{}).day??-7, fight=!!(S.init&&S.init.on), tod=S.tod||'day', night=tod==='night', wx=wxText(d)[0].toLowerCase(), hex=S.loc.slice(0,5), terr=(D.enc[hex]||{}).terrain||'', nm=subName(S.loc);
+  if(sndPrevFight&&!fight) S.tense=''; sndPrevFight=fight;
+  if(fight) return [d>=1&&d<=5?['battle_sea','battle']:['battle'],'a fight is on'];
+  if(d<=0) return [['harbor','tavern'],'Regalport'];
+  if(d<=5) return [/squall|storm|rain/.test(wx)?['rain','cove','beach']:['cove','beach'],'at sea'];
+  let base=AMBT[terr]||'jungle', why=terr||'jungle';
+  if(/Barrow|Tomb|Cave|Tunnel|Vault|Mine|Kiva|Under|Crypt|Sea Cave/i.test(nm)){ base='dungeon'; why='underground' }
+  else if(hex==='TS-21'){ base='haunted'; why='haunted ground' }
+  else if(/Beach|Lagoon|Shore|Sandbar|Graveyard|Coast|Cove/i.test(nm)){ base='beach'; why='the shore' }
+  else if(/Falls|Creek|Stream|Pools|Spring|Geyser|Water/i.test(nm)){ base='creek'; why='running water' }
+  else if(/Mud|Swamp|Bog|Marsh/i.test(nm)){ base='swamp'; why='swamp' }
+  else if(/Vista|Summit|Peak|Ridge|Hilltop|Watch\b/i.test(nm)){ base='wind'; why='high ground' }
+  const chain={jungle:night?['jungle_night','jungle']:['jungle','creek'],ruins:['ruins','jungle'],village:['village','jungle'],volcano:['volcano','wind','mountain'],beach:['beach','cove'],creek:['creek','jungle'],haunted:['haunted','ruins'],swamp:['swamp','jungle'],wind:['wind','mountain'],dungeon:(AMBT[terr]==='volcano'?['volcano_in','dungeon']:['dungeon'])}[base]||['jungle'];
+  if(base==='dungeon') return [chain,why];
+  if(d===28) return [['hell'].concat(chain),'the Churning Day'];
+  if(/rain|downpour|thunder/.test(wx)){ const r=night?['rain_night','rain','rain_light']:base==='ruins'?['ruins_rain','rain','rain_light']:/downpour/.test(wx)?['rain','rain_light']:['rain','rain_light','rain_night']; return [r.concat(chain),wx+(night?', night':'')] }
+  if(/wind/.test(wx)&&base!=='beach') return [['wind'].concat(chain),wx];
+  return [chain,why+(night?', night':'')] }
+function sndPick(){ const [chain,why]=sndWant(); for(const k of chain){ const L=sndHave(k); if(L.length) return {k,why,L} } return {k:null,why,chain} }
+function sndFade(to,ms,then){ if(!sndA){ then&&then(); return } const from=sndA.volume, t0=Date.now(); const step=()=>{ const p=Math.min(1,(Date.now()-t0)/ms); try{ sndA.volume=Math.max(0,Math.min(1,from+(to-from)*p)) }catch(e){} if(p<1) setTimeout(step,60); else then&&then() }; step() }
+async function sndPlay(k,why,file){ const A=S.snd=Object.assign({follow:false,vol:0.6},S.snd||{}), L=sndHave(k); if(!L.length&&!file) return;
+  const f=file||((sndNow&&sndNow.k===k&&L.find(x=>x.name===sndNow.name))||L[Math.floor(Math.random()*L.length)]); if(sndNow&&sndNow.name===f.name&&sndA&&!sndA.paused){ sndNow.k=k; sndNow.why=why; sndBar(); return }
+  const blob=await sndTx('files','readonly',s=>s.get(f.name)); if(!blob) return; const go=()=>{ if(!sndA){ sndA=new Audio(); sndA.loop=true; sndA.addEventListener('timeupdate',()=>{ if(sndNow) sndPos[sndNow.name]=sndA.currentTime }) }
+    if(sndA.src&&sndA.src.startsWith('blob:')) URL.revokeObjectURL(sndA.src); sndA.src=URL.createObjectURL(blob); sndA.volume=0; sndNow={k,name:f.name,why}; const at=k==='battle'||k==='battle_sea'?0:(sndPos[f.name]||0);
+    sndA.addEventListener('loadedmetadata',()=>{ try{ if(at&&at<sndA.duration-30) sndA.currentTime=at }catch(e){} },{once:true});
+    sndA.play().then(()=>sndFade(A.vol,900)).catch(()=>{ sndNow.blocked=true; sndBar() }); ambPlay(''); sndBar(); if($('#snd')) renderSnd() };
+  if(sndA&&!sndA.paused) sndFade(0,700,go); else go() }
+function sndStop(){ if(sndA){ sndFade(0,500,()=>{ sndA.pause() }) } sndNow=null; sndBar() }
+function sndBar(){ let b=document.getElementById('sndbar'); if(!sndNow){ if(b) b.remove(); return } if(!b){ b=document.createElement('div'); b.id='sndbar'; b.style.cssText='position:fixed;right:8px;bottom:8px;z-index:41;background:#2b1d14;color:#fff;padding:5px 9px;border-radius:6px;font-size:13px;box-shadow:0 2px 8px #0006;max-width:22em'; document.body.appendChild(b) }
+  b.innerHTML=`♪ <b>${esc(SCN[sndNow.k]||'')}</b> <span style="opacity:.8">(${esc(sndNow.why||'chosen by hand')})</span>${sndNow.blocked?' · <button id="sndgo" class="alt small" style="min-height:0;padding:.1em .5em">Click to start</button>':''} <button id="sndx" class="alt small" style="min-height:0;padding:.1em .5em">Stop</button>`;
+  document.getElementById('sndx').onclick=()=>{ if(S.snd) S.snd.follow=false; save(); sndStop(); if($('#snd')) renderSnd() }; const g=document.getElementById('sndgo'); if(g) g.onclick=()=>{ sndNow.blocked=false; sndA.play().then(()=>sndFade((S.snd||{}).vol||0.6,900)); sndBar() } }
+function sndAuto(){ const A=S.snd; if(!A||!A.follow||!SNDX.length||typeof D==='undefined'||!D) return; const p=sndPick(); if(!p.k) return; if(sndNow&&sndNow.k===p.k&&sndA&&!sndA.paused){ if(sndNow.why!==p.why){ sndNow.why=p.why; sndBar() } return } sndPlay(p.k,p.why) }
+function renderSnd(){ const el=$('#snd'); if(!el) return; const A=S.snd=Object.assign({follow:false,vol:0.6},S.snd||{}), p=SNDX.length?sndPick():null, mb=x=>Math.round(x/1048576), tot=SNDX.reduce((a,x)=>a+x.size,0), fx=sndHave('sfx');
+  el.innerHTML=`<p><b>Your own sound files.</b> They are stored in this browser on this computer and play from there. Nothing is uploaded. ${SNDX.length?SNDX.length+' stored ('+mb(tot)+' MB).':'None stored yet.'}</p>
+   <div class="row"><label>Add sound files <input type="file" id="sndf" multiple accept="audio/*,.mp3,.ogg,.m4a,.wav,.flac"></label><span id="sndm" class="muted" role="status"></span></div>
+   ${SNDX.length?`<div class="row" style="margin-top:.5em"><label><input type="checkbox" id="sndfo" ${A.follow?'checked':''} style="min-height:0;width:1.2em;height:1.2em"> <b>Follow the situation</b></label>
+     <label>Time of day <select id="sndtod">${[['day','Day'],['night','Night']].map(o=>`<option value="${o[0]}"${(S.tod||'day')===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select></label>
+     <label>Volume <input type="range" id="sndv" min="0" max="1" step="0.05" value="${A.vol}" style="width:9em"></label>${sndNow?'<button class="alt" id="sndst">Stop</button>':''}${fx.map(f=>`<button class="alt small" data-sfx="${esc(f.name)}">▶ ${esc(f.name.replace(/\.[a-z0-9]+$/i,'').replace(/[_ ]+/g,' ').slice(0,28))}</button>`).join('')}</div>
+   <p>Right now the situation calls for: <b>${p.k?esc(SCN[p.k]):'nothing you have a file for'}</b> <span class="muted">(${esc(p.why||'')}${p.k?'':'; wanted '+esc((p.chain||[]).map(k=>SCN[k]).join(', then '))})</span>${sndNow?' · playing <b>'+esc(sndNow.name.replace(/[_]+/g,' ').slice(0,60))+'</b>':''}</p>
+   <p class="muted">It changes by itself when a fight starts or ends, an encounter is rolled, the party moves to different ground, the weather changes, the day moves on, or you switch day and night. It fades between tracks. A fight track starts from the top; the others carry on from where they left off.</p>
+   <details><summary>Which file plays for which situation (${SNDX.length})</summary><table><thead><tr><th>File</th><th>MB</th><th>Plays for</th><th></th><th></th></tr></thead><tbody>${SNDX.map((x,i)=>`<tr><td>${esc(x.name.replace(/[_]+/g,' '))}</td><td>${mb(x.size)}</td><td><select data-sscn="${i}" aria-label="Scene for ${esc(x.name)}">${Object.keys(SCN).map(k=>`<option value="${k}"${x.scene===k?' selected':''}>${esc(SCN[k])}</option>`).join('')}</select></td><td><button class="alt small" data-sply="${i}">Play</button></td><td><button class="alt small" data-sdel="${i}">Remove</button></td></tr>`).join('')}</tbody></table>
+   <p class="muted">Situations with no file: ${Object.keys(SCN).filter(k=>k!=='none'&&k!=='sfx'&&!sndHave(k).length).map(k=>esc(SCN[k])).join(', ')||'none'}. Where a situation has no file the next closest one plays. Two or more files for one situation take turns.</p></details>`:''}`;
+  $('#sndf').onchange=async e=>{ const fs=[...e.target.files]; if(fs.length) await sndAdd(fs,t=>{ const m=$('#sndm'); if(m) m.textContent=t }) };
+  const fo=$('#sndfo'); if(!fo) return; fo.onchange=e=>{ A.follow=e.target.checked; save(); if(A.follow){ ambPlay(''); sndAuto() } else sndStop(); renderSnd(); renderAmb() };
+  $('#sndtod').onchange=e=>{ S.tod=e.target.value; logEv('Time of day: '+S.tod); save(); renderSnd() }; $('#sndv').oninput=e=>{ A.vol=+e.target.value; if(sndA&&sndNow) sndA.volume=A.vol; store.set(SKEY,S) };
+  const st=$('#sndst'); if(st) st.onclick=()=>{ A.follow=false; save(); sndStop(); renderSnd() };
+  el.querySelectorAll('[data-sscn]').forEach(s=>s.onchange=async()=>{ const x=SNDX[+s.dataset.sscn]; x.scene=s.value; await sndTx('meta','readwrite',st=>st.put(x,x.name)); renderSnd(); sndAuto() });
+  el.querySelectorAll('[data-sply]').forEach(b=>b.onclick=()=>{ const x=SNDX[+b.dataset.sply]; A.follow=false; save(); sndPlay(x.scene,'chosen by hand',x) });
+  el.querySelectorAll('[data-sdel]').forEach(b=>b.onclick=async()=>{ const x=SNDX[+b.dataset.sdel]; if(sndNow&&sndNow.name===x.name) sndStop(); await sndTx('files','readwrite',st=>st.delete(x.name)); await sndTx('meta','readwrite',st=>st.delete(x.name)); await sndLoad() });
+  el.querySelectorAll('[data-sfx]').forEach(b=>b.onclick=async()=>{ const blob=await sndTx('files','readonly',st=>st.get(b.dataset.sfx)); if(!blob) return; const a=new Audio(URL.createObjectURL(blob)); a.volume=Math.min(1,(A.vol||0.6)+0.2); a.play().catch(()=>{}); a.onended=()=>URL.revokeObjectURL(a.src) }); }
 // ---------- the four agreed habits ----------
 const FOLK=/Night Axe|Bloodsail|Emberdeep|Scaleborn|Nereid|Sunscale|Srok|Glavrok|Vaeren/;
 function objSuggest(L){ const names=(L.groups||[]).map(g=>g.name), folk=names.filter(n=>FOLK.test(n)), sides=new Set(folk.map(n=>(FOLK.exec(n)||[''])[0])).size;
