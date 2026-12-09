@@ -23,7 +23,7 @@ label.f{display:block;margin:.4em 0}label.f input{width:100%}.chk{list-style:non
 </style><script src="../sheet.js"></script></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
-<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="home">Map</button><button id="resb" hidden>My character</button><button id="prepb" hidden>Prepare</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="nowb">Here &amp; now</button><button id="home">Map</button><button id="resb" hidden>My character</button><button id="prepb" hidden>Prepare</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
 <div id="askbox" hidden role="dialog" aria-modal="true" aria-labelledby="askt"><div><p id="askt"></p><div id="askb"></div></div></div><div id="toast" hidden role="status"></div><div id="full" hidden><img alt=""><p></p></div>
 <script>
 'use strict';
@@ -61,11 +61,11 @@ async function handle(m,live){
   else if(m.t==='ans'&&live){ if(!document.getElementById('nok')){ $('#askbox').hidden=true; nextNote() } }
   else if(m.t==='prep'){ const P=LS.get('flare.pl.prep',{}); P[m.n]={max:m.max,list:m.list,always:m.always||[],sel:m.sel||[],lock:!!m.lock,day:m.day}; LS.set('flare.pl.prep',P); $('#prepb').hidden=false; if(VIEW==='prep') prepView(); }
   else if(m.t==='prepset'){ const P=LS.get('flare.pl.prep',{}); if(P[m.n]){ P[m.n].sel=m.sel||[]; P[m.n].lock=!!m.lock; LS.set('flare.pl.prep',P); if(VIEW==='prep'&&!prepBusy) prepView(); } }
-  else if(m.t==='cal'){ LS.set('flare.pl.cal',m.d); LS.set('flare.pl.wx',m.w||''); drawCal(); }
-  else if(m.t==='mapreset'){ const last=LS.get('flare.pl.reset',0); if(m.at&&m.at<=last) return; LS.set('flare.pl.reset',m.at||Date.now()); for(const k in HEXKEYS) delete HEXKEYS[k]; LS.set('flare.pl.hex',HEXKEYS); HERE=''; LS.set('flare.pl.here',''); if(VIEW==='home'||VIEW==='grid') home(); }
+  else if(m.t==='cal'){ LS.set('flare.pl.cal',m.d); LS.set('flare.pl.wx',m.w||''); if(m.now) LS.set('flare.pl.now',m.now); drawCal(); if(VIEW==='now') nowView(); }
+  else if(m.t==='mapreset'){ const last=LS.get('flare.pl.reset',0); if(m.at&&m.at<=last) return; LS.set('flare.pl.reset',m.at||Date.now()); for(const k in HEXKEYS) delete HEXKEYS[k]; LS.set('flare.pl.hex',HEXKEYS); HERE=''; LS.set('flare.pl.here',''); LS.set('flare.pl.people',[]); if(VIEW==='people') people(); if(VIEW==='home'||VIEW==='grid') home(); }
   else if(m.t==='act'){ LS.set('flare.pl.act',m.names||[]); if(VIEW==='res') resView(); }
   else if(m.t==='res'){ const R=LS.get('flare.pl.res',{}); R[m.n]=m.s; LS.set('flare.pl.res',R); $('#resb').hidden=false; if(VIEW==='res') resView(); }
-  else if(m.t==='loc'){ HERE=m.h; LS.set('flare.pl.here',HERE); if(VIEW==='home') home(); else if(VIEW==='grid') gridView(); }
+  else if(m.t==='loc'){ HERE=m.h; LS.set('flare.pl.here',HERE); if(m.s) LS.set('flare.pl.sub',m.s); if(VIEW==='now') setTimeout(nowView,300); if(VIEW==='home') home(); else if(VIEW==='grid') gridView(); }
   else if(m.t==='note'&&live){ NQ.push(m.text); nextNote() }
   else if(m.t==='cre'){ const got=LS.get('flare.pl.sight',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'cr/'+m.c+'.json'); got.push({c:m.c,imgs:j.imgs}); LS.set('flare.pl.sight',got)}catch(e){return} } if(live) sightings('New sighting.'); }
   else if(m.t==='npc'){ const got=LS.get('flare.pl.people',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'np/'+m.c+'.json'); got.push({c:m.c,name:j.name,imgs:j.imgs}); LS.set('flare.pl.people',got)}catch(e){return} } if(live) people('Someone new.'); }
@@ -216,7 +216,27 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#spq').oninput=draw; $('#spx').onclick=()=>{ $('#spq').value=''; draw(); $('#spq').focus() };
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
-$('#home').onclick=home; $('#plates').onclick=plates;
+$('#home').onclick=home; $('#nowb').onclick=()=>nowView();
+// ---------- Here and now: what you can see, hear and know where you stand, right now ----------
+async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
+  const SEGN=['Morning','Noon','Evening','Night'], N=LS.get('flare.pl.now',null), h=HERE, sub=LS.get('flare.pl.sub',''), keys=h?HEXKEYS[h]:null;
+  const box=(t,b)=>`<div class="box" style="max-width:40em;margin:.8em auto"><h2>${t}</h2>${b}</div>`, ra=(k,t)=>t?`<div style="border-left:4px solid var(--red);padding:.4em .8em;margin:.5em 0;background:var(--card)"><div class="muted" style="font-size:.8em;letter-spacing:.06em;text-transform:uppercase">${k}</div><div style="font-style:italic">${esc(t)}</div></div>`:'';
+  const pics=(root,list)=>list&&list.length?`<div class="pics">${list.map(f=>`<figure><img data-f="${esc(f)}" data-cap="" alt="picture" loading="lazy"></figure>`).join('')}</div>`:'<p class="muted">Nothing to show.</p>';
+  let fx=''; if(N){ fx+=`<p><b>Weather · ${SEGN[N.seg]||''}: ${esc(N.n||'')}</b><br>${esc(N.fx||'')}</p>`; (N.fxp||[]).forEach(x=>fx+=`<p><b>${esc(x[0])}:</b> ${esc(x[1])}</p>`) } else fx='<p class="muted">The DM has not set the day yet.</p>';
+  let html=box('Effects in play',fx);
+  if(!h||!keys){ $('#main').innerHTML=html+box('Where you are','<p class="muted">The DM has not opened this place for you yet.</p>'); return }
+  let m; try{ m=await getJson('h/'+h+'/',keys,'m.json') }catch(e){ $('#main').innerHTML=html; return }
+  const s=m.subs.find(x=>'TS-'+x.id===sub)||m.subs[0], root='h/'+h+'/';
+  const pick=(a,salt)=>{ if(!a||!a.length) return ''; let n=7; const k=(sub||h)+'|'+LS.get('flare.pl.cal','')+'|'+salt; for(let i=0;i<k.length;i++) n=(n*31+k.charCodeAt(i))>>>0; return a[n%a.length] };
+  const night=N&&N.seg===3, B=s.sense||{};
+  const sens=B.h?'You hear '+pick(B.h,'h')+'. It smells of '+pick(B.m,'m')+'. And you feel '+pick(B.f,'f')+'.'+(night?' You see very little, and you are aware of how little that is.':''):'';
+  html+=box(`${esc(s.name||('TS-'+s.id))} <span class="muted" style="font-size:.7em">TS-${esc(s.id)}${s.terrain?' · '+esc(s.terrain):''}</span>`, ra('The weather',N&&N.ra)+ra('What you see',s.ra)+ra('And the rest of the senses',sens)+(s.owner?`<p class="muted">Who holds this ground: <b>${esc(s.owner)}</b></p>`:''));
+  if(s.ld) html+=box('Description',`<p>${esc(s.ld)}</p>`);
+  html+=box('Views of other places',`<p><b>What you can see from here:</b> ${esc(s.v||'')}</p><p><b>What stands out:</b> ${esc(s.a||'')}</p>`+(s.imgs&&s.imgs.length?`<div class="pics">${s.imgs.map(f=>`<figure><img data-f="${esc(f)}" data-cap="" alt="picture" loading="lazy"></figure>`).join('')}</div>`:'')+(m.spy&&m.spy.length?`<p class="muted" style="margin-top:.6em">Through the spyglass</p><div class="pics">${m.spy.map(x=>`<figure><img data-f="${esc(x.f)}" data-cap="" alt="spyglass view" loading="lazy"><figcaption>Looking at ${esc(x.to)}</figcaption></figure>`).join('')}</div>`:''));
+  html+=box('The parcel',`<h3>Plants</h3>${pics(root,s.fl)}<h3>Creatures</h3>${pics(root,s.fa)}<h3>What can be taken</h3>${pics(root,s.sa)}<h3>Handout</h3><p>${esc(s.ho&&s.ho!=='None.'?'Ask the DM: there is something here to hand over.':'None.')}</p>`);
+  html+=box('People',s.npc&&s.npc.length?pics(root,s.npc):'<p class="muted">Nobody you can see.</p>');
+  $('#main').innerHTML=html; lazy(root,keys); }
+ $('#plates').onclick=plates;
 $('#mw').onclick=()=>{ $('#main').innerHTML=`<div class="box"><h2>Master word</h2><p class="muted">Opens every hex on this device.</p><form id="mf"><input id="m" aria-label="Master word" style="width:100%" autocapitalize="off" autocomplete="off"><p id="mm" class="msg" role="alert"></p><button>Unlock all</button></form></div>`;
   $('#mf').onsubmit=async e=>{e.preventDefault();$('#mm').textContent='Checking…';try{const all=await unwrap($('#m').value.trim().toLowerCase().replace(/\s+/g,'-'),await (await fetch('master.json')).json());Object.assign(HEXKEYS,all);LS.set('flare.pl.hex',HEXKEYS);home()}catch(err){$('#mm').textContent='That word did not work.'}}; };
 document.addEventListener('click',e=>{const im=e.target.closest('figure img'); if(im&&im.src){$('#full img').src=im.src;$('#full p').textContent=im.dataset.cap||'';$('#full').hidden=false} else if(e.target.closest('#full')) $('#full').hidden=true});
