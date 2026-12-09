@@ -55,7 +55,7 @@ async function startWorker(){
 async function openBook(keys){
   KEYS=keys; await startWorker();
   const r=await fetch('shell.json',{cache:'no-store'}); if(!r.ok) throw new Error('Could not load the campaign data ('+r.status+').');
-  D=await r.json(); listenUp(); if((S.alerts||[]).length) setTimeout(showAlerts,300); $('#lock').hidden=true; $('#app').hidden=false; buildNav(); show('tonight');
+  D=await r.json(); listenUp(); if((S.alerts||[]).length) setTimeout(showAlerts,300); $('#lock').hidden=true; $('#app').hidden=false; buildNav(); syncPlanner(); show('planner');
 }
 $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textContent='Opening…';
   try{const kf=await (await fetch('key.json',{cache:'no-store'})).json(); let keys;
@@ -66,7 +66,7 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textCon
 (async()=>{const k=store.get('flare.dm.keys',null)||JSON.parse(sessionStorage.getItem('flare.dm.keys')||'null');
   if(k){try{$('#msg').textContent='Opening…';await openBook(k)}catch(e){$('#msg').textContent=e.message||String(e)}}})();
 
-const TABS=[['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['planner','Planner'],['figures','Figures'],['sites','Sites'],['init','Initiative'],['spells','Rules'],['sheets','Characters'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
+const TABS=[['planner','Planner'],['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['figures','Figures'],['sites','Sites'],['init','Initiative'],['spells','Rules'],['sheets','Characters'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
 const FRAMES={island:'app/island/index.html',regalport:'app/regalport/index.html',planner:'app/planner/index.html',figures:'app/figures/index.html'};
 function buildNav(){ $('#nav').innerHTML=TABS.map(([id,t])=>`<button data-t="${id}">${t}</button>`).join('');
   $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)}); }
@@ -75,6 +75,7 @@ function show(id){
   document.querySelectorAll('iframe.frame').forEach(f=>f.hidden=true);
   if(FRAMES[id]){ $('#main').hidden=true; let f=document.getElementById('fr-'+id);
     if(!f){f=document.createElement('iframe');f.id='fr-'+id;f.className='frame';f.title=id;f.src=FRAMES[id];document.body.appendChild(f)}
+    if(id==='planner') syncPlanner(); if(id==='island') syncIsland();
     f.style.top=$('#nav').getBoundingClientRect().height+'px'; f.style.height=(innerHeight-$('#nav').getBoundingClientRect().height)+'px'; f.hidden=false; return; }
   $('#main').hidden=false; ({tonight:vTonight,sites:vSites,init:vInit,spells:vSpells,sheets:vSheets,npcs:vNpcs,tomb:vTomb,players:vPlayers,night:vNight}[id])();
 }
@@ -130,7 +131,7 @@ function minis(groups){ return groups.map(g=>{ let need=g.n; const picks=[]; for
 function subName(id){for(const h of D.hexes){const s=h.subs.find(s=>s.id===id);if(s)return s.name}return id}
 function vTonight(){
   const hex=S.loc.slice(0,5), enc=D.enc[hex], opts=D.hexes.map(h=>`<optgroup label="${esc(h.id+' · '+h.name)}">`+h.subs.map(s=>`<option value="${s.id}"${s.id===S.loc?' selected':''}>${esc(s.id+' · '+s.name)}</option>`).join('')+'</optgroup>').join('');
-  $('#main').innerHTML=`<div class="card"><h2>Calendar</h2><div id="cal"></div></div><div class="card"><h2>Party</h2><table><thead><tr><th>Here</th><th>Character</th><th>Player</th><th>Level</th><th>Max HP</th><th>AC</th><th></th></tr></thead><tbody>${
+  $('#main').innerHTML=`<div class="card"><h2>Planned for today (from the Planner)</h2><div id="plan"></div></div><div class="card"><h2>Calendar</h2><div id="cal"></div></div><div class="card"><h2>Party</h2><table><thead><tr><th>Here</th><th>Character</th><th>Player</th><th>Level</th><th>Max HP</th><th>AC</th><th></th></tr></thead><tbody>${
     S.party.map((p,i)=>`<tr><td><input type="checkbox" data-on="${i}" ${p.on!==false?'checked':''} aria-label="Present" style="min-height:0;width:1.3em;height:1.3em"></td><td>${esc(p.name)}</td><td>${esc(p.player)}</td><td><input type="number" min="1" max="20" value="${+p.lvl||1}" data-lvl="${i}" style="width:4.5em" aria-label="Level"></td><td><input type="number" min="1" value="${p.max||''}" data-mhp="${i}" style="width:5em" aria-label="Maximum hit points"></td><td><input type="number" min="1" value="${p.ac??''}" data-pac="${i}" style="width:4.5em" aria-label="Armor Class"></td><td><button class="alt small" data-del="${i}">Remove</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No characters yet. Add the party below.</td></tr>'}</tbody></table>
     <form id="addpc" class="row" style="margin-top:.5em"><input id="pcn" placeholder="Character" required aria-label="Character name"><input id="pcp" placeholder="Player" aria-label="Player name"><input id="pcl" type="number" min="1" max="20" value="1" style="width:5em" aria-label="Level"><input id="pch" type="number" min="1" placeholder="Max HP" style="width:6em" aria-label="Maximum hit points"><input id="pca" type="number" min="1" placeholder="AC" style="width:5em" aria-label="Armor Class"><button>Add</button></form></div>
   <div class="card"><h2>Where they are</h2><select id="loc" aria-label="Location">${opts}</select>
@@ -154,7 +155,7 @@ function vTonight(){
   <div class="card"><h2>Behind-the-screen rolls</h2><div id="secret"></div></div>
   <div class="card"><h2>Two factions clash</h2><div id="clash"></div></div>
   <div class="card"><h2>Tonight's pull list</h2><div id="pull"></div></div>`;
-  $('#loc').onchange=e=>{S.loc=e.target.value;S.last=null;save();push({t:'loc',h:S.loc.slice(3,5)});logEv('Party location set to '+S.loc);vTonight()};
+  $('#loc').onchange=e=>{setLoc(e.target.value,'Tonight tab');vTonight()};
   $('#addpc').onsubmit=e=>{e.preventDefault();S.party.push({name:$('#pcn').value.trim(),player:$('#pcp').value.trim(),lvl:+$('#pcl').value||1,max:+$('#pch').value||0,hp:+$('#pch').value||0,ac:+$('#pca').value||null,on:true});save();vTonight()};
   $('#main').querySelectorAll('[data-on]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.on].on=c.checked;save();renderRes()});
   $('#main').querySelectorAll('[data-lvl]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.lvl].lvl=+c.value||1;save();renderRes()});
@@ -162,7 +163,7 @@ function vTonight(){
   $('#main').querySelectorAll('[data-pac]').forEach(c=>c.onchange=()=>{S.party[+c.dataset.pac].ac=+c.value||null; save()});
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Remove '+S.party[+b.dataset.del].name+' from the party?')){S.party.splice(+b.dataset.del,1);save();vTonight()}});
   $('#tgt').onchange=e=>{S.target=e.target.value;save();renderRes()}; $('#roll').onclick=()=>{const t=d(6)+d(6)+d(6);encounter(String(t),t)}; $('#pick').onchange=e=>{if(e.target.value)encounter(e.target.value,null)};
-  renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); renderAud(); renderAmb(); renderSnd(); if(!SNDX.length) sndLoad(); renderCal(); renderChk(); renderDown(); { const q=$('#qsgo'); if(q) q.onclick=qsTimer } { const es=$('#escal'); if(es) es.onchange=e=>{ S.escal=e.target.checked; save() } } renderWx(); renderLoot(); renderDeleg(); resSync(true); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; } { const gt=$('#growt'); if(gt) gt.onchange=e=>{S.growT=e.target.checked;save();renderRes()}; }
+  renderPlan(); renderRes(); renderPull(); renderClash(); renderSecret(); renderObst(); renderSet(); renderSiteHere(); renderAud(); renderAmb(); renderSnd(); if(!SNDX.length) sndLoad(); renderCal(); renderChk(); renderDown(); { const q=$('#qsgo'); if(q) q.onclick=qsTimer } { const es=$('#escal'); if(es) es.onchange=e=>{ S.escal=e.target.checked; save() } } renderWx(); renderLoot(); renderDeleg(); resSync(true); { const gr=$('#grow'); if(gr) gr.onchange=e=>{S.grow=e.target.checked;save();renderRes()}; } { const gt=$('#growt'); if(gt) gt.onchange=e=>{S.growT=e.target.checked;save();renderRes()}; }
 }
 function encounter(key,total,rr){ const row=D.enc[S.loc.slice(0,5)]?.rows[key]; if(!row) return; const again=!!rr&&S.last&&S.last.loc===S.loc&&S.last.key===key&&!S.last.fixed; S.seen=S.seen||{}; const sk=S.loc.slice(0,5)+'|'+key; if(!again) S.seen[sk]=(S.seen[sk]||0)+1; const nth=S.seen[sk];
   S.last={loc:S.loc,key,total,row,groups:groupsFor(row),nth,obj:again?S.last.obj:0}; S.tense=S.loc; if(S.escal&&(S.target||'mod')!=='asis') S.last.tgt=nth<=1?'low':nth===2?'mod':'high'; logEv('Encounter at '+S.loc+' ('+(total?'rolled '+total:'picked row '+key)+'): '+row.who+' '+row.num+' · '+row.mot); save(); renderRes(); }
@@ -206,7 +207,7 @@ const CALEV=[[-7,'First crier sheet (21 Therendor)'],[-3,'Second crier sheet (25
 function calPush(){ push({t:'cal',d:S.cal.day,w:wxText(S.cal.day)[0]}); if($('#wx')) renderWx(); if($('#deleg')) renderDeleg() }
 function calSet(d,why){ const C=S.cal; d=Math.max(-27,Math.min(336,Math.round(d))); if(d===C.day) return; C.day=d; logEv('Calendar: '+calDate(d).text+' · '+(d>=1?'Day '+d+' · ':'')+calPhase(d)+(why?' ('+why+')':''));
   if(d>=1){ try{ const w=wb(); w.day=d; localStorage.setItem(WBKEY,JSON.stringify(w)); C.wbSeen=d; const f=document.getElementById('fr-island'); if(f) f.remove() }catch(e){} }
-  save(); calPush(); renderCal() }
+  save(); calPush(); renderCal(); syncPlanner() }
 function renderCal(){ const el=$('#cal'); if(!el) return; const C=S.cal=Object.assign({day:-7,enc:{},voy:{}},S.cal||{});
   { const w=wb(); if(w.day!=null&&w.day!==C.wbSeen){ if(C.day>=1&&w.day!==C.day){ C.day=w.day; logEv('Calendar: day taken from the Island tab, Day '+w.day); calPush() } C.wbSeen=w.day; save() } }
   const d=C.day, dt=calDate(d), ph=calPhase(d), V=D.voy||{days:[],enc:[]}, n=x=>x+' day'+(x===1?'':'s');
@@ -261,7 +262,7 @@ function vSites(){ const groups={}; (D.sites||[]).forEach(x=>(groups[x.group]=gr
     <div class="card" id="forcecard" hidden><h2>Set up a fight from this packet</h2><div id="force"></div></div>
     ${cur?`<iframe title="${esc(cur.title)}" src="app/sites/${cur.id}/index.html?lvl=${lvl}" style="width:100%;height:78vh;border:1px solid var(--line,#c9b79c);background:#fff"></iframe>`:''}`;
   $('#sitesel').onchange=e=>{S.site=e.target.value;S.force=null;save();vSites()}; renderForce();
-  const g=$('#sitego'); if(g) g.onclick=()=>{S.loc=cur.at.length>5?cur.at:cur.at+'-01';save();show('tonight')}; }
+  const g=$('#sitego'); if(g) g.onclick=()=>{setLoc(cur.at.length>5?cur.at:cur.at+'-01','Sites tab');show('tonight')}; }
 // --- a level row clicked inside a packet: read who is in it and offer to set up the fight ---
 const NUMWORD={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
 function statOf(name){ const c=D.cards[name], e=D.creatures[name]; return c?{...c,src:'card'}:e?{cr:e.cr,xp:e.xp,hp:e.hp,ac:e.ac,src:'hex tables'}:null }
@@ -269,6 +270,31 @@ function parseForce(text){ let t=' '+text.toLowerCase().replace(/[~≈]\s*[\d,]+
   for(const [al,name] of D.falias){ const re=new RegExp('(?:(\\d+|'+Object.keys(NUMWORD).join('|')+')\\s+(?:[a-z’\'-]+\\s+){0,2}?)?\\b'+al.replace(/[-/\\^$*+?.()|[\]{}]/g,'\\$&')+'\\b'); const m=re.exec(t); if(!m) continue;
     const n=m[1]?(+m[1]||NUMWORD[m[1]]||1):1; t=t.slice(0,m.index)+' '.repeat(m[0].length)+t.slice(m.index+m[0].length); if(!out.some(o=>o.name===name)) out.push({name,n,pos:m.index}); }
   return out.sort((a,b)=>a.pos-b.pos).map(({name,n})=>({name,n})); }
+// ---------- One location and one date for every tab and the players ----------
+// The Planner is the front door. Moving the party anywhere (Planner, Tonight, Island, Sites) calls setLoc,
+// which tells the players' phones, opens the hex for them if they have not had it, and moves the other tabs.
+const PKEY='eberron-encounter-planner-v1', ABS0=998*336+83;
+function setLoc(loc,why,from){ if(!/^TS-\d\d-\d\d$/.test(loc||'')) return; const h=loc.slice(3,5);
+  if(loc!==S.loc){ S.loc=loc; S.last=null; logEv('Party location set to '+loc+(why?' ('+why+')':'')) }
+  if(!S.given[h]&&D.words&&D.words[h]){ push({t:'hex',h,w:D.words[h]}); S.given[h]=true; logEv('Opened hex '+h+' for players (the party arrived)') }
+  push({t:'loc',h}); save(); syncIsland(from); syncPlanner(from); }
+function syncIsland(from){ try{ const w=wb(); if(w.loc!==S.loc){ w.loc=S.loc; localStorage.setItem(WBKEY,JSON.stringify(w)) } }catch(e){}
+  if(from!=='island'){ const f=document.getElementById('fr-island'); try{ f&&f.contentWindow.postMessage({t:'shellLoc',loc:S.loc},location.origin) }catch(e){} } }
+function syncPlanner(from){ const hex=S.loc.slice(0,5), day=(S.cal||{}).day, abs=typeof day==='number'?ABS0+day:null;
+  try{ const p=JSON.parse(localStorage.getItem(PKEY)||'null'); if(p&&p.setup){ let ch=false; if(p.setup.hex!==hex){ p.setup.hex=hex; p.setup.region='Trebaz Sinara'; ch=true } if(abs!=null&&p.abs!==abs){ p.abs=abs; ch=true } if(ch) localStorage.setItem(PKEY,JSON.stringify(p)) } }catch(e){}
+  if(from!=='planner'){ const f=document.getElementById('fr-planner'); try{ f&&f.contentWindow.postMessage({t:'shellSync',hex,abs},location.origin) }catch(e){} } }
+addEventListener('message',e=>{ if(e.origin!==location.origin||!e.data) return; const m=e.data;
+  if(m.t==='frameLoc'){ let loc=String(m.loc||''); if(/^TS-\d\d$/.test(loc)) loc=S.loc.slice(0,5)===loc?S.loc:loc+'-01'; if(loc!==S.loc) setLoc(loc,m.from==='planner'?'Planner':'Island tab',m.from); }
+  if(m.t==='plannerDay'){ const was=S.plan; S.plan={abs:m.abs,date:m.date,hex:m.hex,enc:m.enc||[]}; save();
+    if(was&&typeof m.abs==='number'&&m.abs!==was.abs){ S.cal=Object.assign({day:-7,enc:{},voy:{}},S.cal||{}); const d=m.abs-ABS0; if(d>=-27&&d<=336&&d!==S.cal.day) calSet(d,'set in the Planner') }
+    renderPlan(); } });
+function renderPlan(){ const el=$('#plan'); if(!el) return; const P=S.plan;
+  if(!P){ el.innerHTML='<p class="muted">Nothing from the Planner yet. Start on the Planner tab: where the party is, the date and the day\'s encounters. They all land here, and the players\' map follows the hex.</p>'; return }
+  const li=(P.enc||[]).map((e,i)=>e.kind==='combat'?`<li><b>Fight ${i+1}:</b> ${e.mons.map(x=>x.n+' × '+esc(x.name)).join(', ')||'<span class="muted">no foes yet</span>'} ${e.mons.length?`<button class="alt small" data-prun="${i}">Run it now</button>`:''}</li>`:`<li><b>${esc(e.title||'Non-combat')}</b> <span class="muted">(${esc(e.nct||'non-combat')})</span></li>`).join('');
+  el.innerHTML=`<p><b>${esc(P.date||'')}</b> · ${esc(P.hex||'not on the island')} · the party is at <b>${esc(S.loc)}</b>, ${esc(subName(S.loc))}</p>${li?'<ol>'+li+'</ol><div class="row"><button class="alt" id="ppull">Add every planned fight to tonight\'s pull list</button><span id="ppm" class="muted" role="status"></span></div>':'<p class="muted">No encounters planned for this day. Add them in the Planner, step 3.</p>'}`;
+  el.querySelectorAll('[data-prun]').forEach(b=>b.onclick=()=>{ const e=P.enc[+b.dataset.prun]; S.last={loc:S.loc,key:'plan'+b.dataset.prun,total:0,fixed:true,row:{cat:'Planned in the Planner',mot:'',who:'',num:''},groups:e.mons.map(x=>({name:x.name,n:x.n}))};
+    logEv('Planned fight set up at '+S.loc+': '+e.mons.map(x=>x.n+' × '+x.name).join(', ')); save(); renderRes(); const r=$('#res'); if(r) r.scrollIntoView({block:'start'}) });
+  const pp=$('#ppull'); if(pp) pp.onclick=()=>{ let n=0; P.enc.filter(e=>e.kind==='combat').forEach(e=>minis(e.mons.map(x=>({name:x.name,n:x.n}))).forEach(g=>g.picks.forEach(p=>{n++;S.pull.push({for:g.name,name:p.name,set:p.set,no:p.no,use:p.use,q:p.q,standin:p.standin,loc:S.loc})}))); save(); renderPull(); $('#ppm').textContent=n?'Added.':'None of these foes have figures entered yet.' }; }
 addEventListener('message',e=>{ if(e.origin!==location.origin||!e.data||e.data.t!=='force') return; S.force={site:S.site,level:e.data.level,room:e.data.room,text:e.data.text,rows:parseForce(e.data.text)}; save(); renderForce(); const c=$('#forcecard'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}) });
 function renderForce(){ const card=$('#forcecard'), el=$('#force'); if(!card) return; const F=S.force; if(!F||F.site!==S.site){ card.hidden=true; return } card.hidden=false;
   const names=[...new Set([...Object.keys(D.cards),...Object.keys(D.creatures)])].sort();
@@ -284,7 +310,7 @@ function renderForce(){ const card=$('#forcecard'), el=$('#force'); if(!card) re
   $('#fadd').onclick=()=>{ read(); F.rows.push({name:'',n:1}); save(); renderForce() };
   $('#fclose').onclick=()=>{ S.force=null; save(); renderForce() };
   $('#fgo').onclick=()=>{ read(); const g=F.rows.filter(r=>r.name).map(r=>({name:r.name,n:r.n,hp:r.hp,ac:r.ac,xp:statOf(r.name)?.xp})); if(!g.length){ $('#fgo').textContent='Add at least one line first'; return }
-    const site=(D.sites||[]).find(x=>x.id===F.site); if(site?.at&&S.loc.slice(0,5)!==site.at.slice(0,5)) S.loc=site.at.length>5?site.at:site.at+'-01';
+    const site=(D.sites||[]).find(x=>x.id===F.site); if(site?.at&&S.loc.slice(0,5)!==site.at.slice(0,5)) setLoc(site.at.length>5?site.at:site.at+'-01','packet fight');
     S.last={loc:S.loc,key:'site',total:0,fixed:true,row:{cat:(site?.title||'Packet')+' · level '+F.level,mot:F.room||'',who:'',num:''},groups:g}; logEv('Packet fight set up at '+S.loc+': '+(site?.title||'')+' · '+(F.room||'')+' · '+g.map(x=>x.n+' × '+x.name).join(', ')); save(); show('tonight'); setTimeout(()=>{const r=$('#res'); if(r) r.scrollIntoView({block:'start'})},50) };
 }
 // ---------- Guaranteed set pieces: one per hex, fixed to a sub-hex, run once ----------
@@ -292,7 +318,7 @@ function renderSet(){ const el=$('#sp'); if(!el) return; S.sp=S.sp||{}; const he
   if(!T){ el.innerHTML='<p class="muted">This hex has no guaranteed encounter.</p>'; return }
   const R=S.sp[id], here=id===S.loc, head=`<b>“${esc(T.title)}”</b> <span class="tag">${esc(T.kind)}</span> <span class="muted">${esc(T.sp)} · ${esc(id)} · ${esc(subName(id))}</span>`;
   const state=R?`<span class="ok">Run ${esc(new Date(R.at).toLocaleDateString())}${R.how?': '+esc(R.how):''}</span>`:'<span class="warn">Not run yet</span>';
-  if(!here){ el.innerHTML=`<p>${head}<br>${state}. It fires when the party reaches ${esc(id)}.</p><div class="row"><button class="alt" id="spgo">Move the party to ${esc(id)}</button></div>`; $('#spgo').onclick=()=>{S.loc=id;save();vTonight()}; return }
+  if(!here){ el.innerHTML=`<p>${head}<br>${state}. It fires when the party reaches ${esc(id)}.</p><div class="row"><button class="alt" id="spgo">Move the party to ${esc(id)}</button></div>`; $('#spgo').onclick=()=>{setLoc(id,'guaranteed encounter');vTonight()}; return }
   const F=T.f||[], para=t=>esc(t).replace(/([.!?”)])(?=[A-Z][a-z])/g,'$1<br><br>');
   el.innerHTML=`<p>${head}<br>${state}</p>
    <details ${R?'':'open'}><summary><b>What is happening</b></summary><p>${para(T.setup)}</p></details>
@@ -328,7 +354,8 @@ function renderObst(){ const el=$('#obst'); if(!el) return; const kinds=['any','
 // ---------- players' own resources (phones) ----------
 let RESLAST={}, resT=null;
 function resState(p){ const sl={}; Object.entries(ensureSlots(p)||{}).forEach(([l,k])=>sl[l]=[k.m,k.u]); return {hp:p.hp??p.max??0,max:p.max||0,sl,rs:ensureRes(p).map(r=>[r.n,r.m,r.u]),xp:+p.xp||0,lv:+p.lvl||1} }
-function resSync(force){ if(typeof D==='undefined'||!D||!D.relay) return; clearTimeout(resT); resT=setTimeout(()=>{ try{ present().forEach(p=>{ const st=resState(p), j=JSON.stringify(st); if(force||RESLAST[p.name]!==j){ RESLAST[p.name]=j; push({t:'res',n:p.name,s:st}) } }) }catch(e){} },force?0:900) }
+let ACTLAST='';
+function resSync(force){ if(typeof D==='undefined'||!D||!D.relay) return; clearTimeout(resT); resT=setTimeout(()=>{ try{ const act=JSON.stringify(present().map(p=>p.name)); if(force||act!==ACTLAST){ ACTLAST=act; push({t:'act',names:JSON.parse(act)}) } present().forEach(p=>{ const st=resState(p), j=JSON.stringify(st); if(force||RESLAST[p.name]!==j){ RESLAST[p.name]=j; push({t:'res',n:p.name,s:st}) } }) }catch(e){} },force?0:900) }
 function onUse(m){ const seen=store.get('flare.use.seen',[]); if(!m.id||seen.includes(m.id)) return; seen.push(m.id); store.set('flare.use.seen',seen.slice(-400));
   const p=S.party.find(q=>q.name===m.n); if(!p) return; const d=Math.round(+m.d)||0; if(!d) return;
   if(m.k==='slot'){ const k=(ensureSlots(p)||{})[m.key]; if(!k) return; k.u=Math.max(0,Math.min(k.m,k.u+d)); logEv(p.name+(d>0?' spends':' restores')+' a level '+m.key+' slot on their phone ('+(k.m-k.u)+' of '+k.m+' left)') }
