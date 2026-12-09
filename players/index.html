@@ -54,7 +54,7 @@ let INIT=null, VIEW='home';
 async function openMsg(b64s){ const buf=b64d(b64s), key=await crypto.subtle.importKey('raw',b64d(INDEX.relay.k),'AES-GCM',false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)))); }
 async function handle(m,live){
-  if(m.t==='init'){ const was=!!INIT; INIT=m.off?null:m; drawBar(); if(VIEW==='init'||(live&&!was&&INIT)) initView(); if(!INIT&&VIEW==='init') home(); }
+  if(m.t==='init'){ const was=!!INIT; INIT=m.off?null:m; drawBar(); drawTrack(); if(VIEW==='init'||(live&&!was&&INIT)) initView(); if(!INIT&&VIEW==='init') home(); }
   else if(m.t==='ask'&&live){ const mine=(LS.get('flare.pl.sheet',null)||{}).st?.name||''; $('#askt').textContent=m.text; const can=!mine||mine.toLowerCase()===String(m.to||'').toLowerCase();
     $('#askb').innerHTML=can?m.opts.map(o=>`<button data-ans="${esc(o)}">${esc(o)}</button>`).join(''):'<button class="alt" data-ans="">Close</button>'; $('#askbox').hidden=false;
     $('#askb').querySelectorAll('button').forEach(b=>b.onclick=async()=>{ $('#askbox').hidden=true; setTimeout(nextNote,50); if(b.dataset.ans){ try{await sendUp({t:'ans',id:m.id,v:b.dataset.ans,by:mine})}catch(e){ toast('Could not reach the DM. Tell them your answer.') } } }); }
@@ -79,6 +79,44 @@ let toastT=null; function toast(t){ const el=$('#toast'); el.textContent=t; el.h
 function hpBar(x){ const f=Math.max(0,Math.min(1,x[4]?x[3]/x[4]:0)), blood=f<=0.5, col=x[2]===2?'#555':blood?'#7a0c0c':'hsl('+Math.round(120*(f-0.5)/0.5)+',70%,40%)', word=x[2]===2?'down':blood?'bloodied':f>=1?'unhurt':'hurt';
   return `<span class="hpb" role="img" aria-label="Hit points: ${word}"><span style="width:${Math.round(f*100)}%;background:${col}"></span></span>${x[2]===2?'<span class="blood">Down</span>':blood?'<span class="blood">Bloodied</span>':''}`; }
 function drawBar(){ const b=$('#ibar'); if(!INIT){b.hidden=true;return} const cur=INIT.o[INIT.c]; b.hidden=false; b.innerHTML='Round '+INIT.r+' · Now: <b>'+esc(cur?cur[0]:'')+'</b>'+(INIT.o.length>1?' · Next: '+esc(INIT.o[(INIT.c+1)%INIT.o.length][0]):''); }
+
+// ---------- the fight, down the right side: order, health, effects, what just happened, enter damage ----------
+const DTY=['','acid','bludgeoning','cold','fire','force','lightning','necrotic','piercing','poison','psychic','radiant','slashing','thunder'];
+function trackBar(x){ const foe=x[1]===1, st=x[2]; let f, col, blink=false;
+  if(!foe&&x[4]){ f=Math.max(0,Math.min(1,x[3]/x[4])); blink=f<=0.5&&st!==2; col=st===2?'#555':f<=0.5?'#c01818':'hsl('+Math.round(120*(f-0.5)/0.5)+',80%,40%)' }
+  else { f=st===2?0:st===1?0.45:1; col=st===2?'#555':st===1?'#c01818':'#2fa52f'; blink=st===1 }
+  return `<div style="height:11px;background:#0b0b0b;border:2px solid #000;box-shadow:inset 0 0 0 1px #555;margin:3px 0"><div style="height:100%;width:${Math.round(f*100)}%;background:${col};${blink?'animation:hpblink 1s steps(2) infinite':''}"></div></div>` }
+function trackDS(x){ const dot=(k,of,c)=>Array.from({length:of},(_,i)=>`<span style="display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:2px;border:1px solid #000;background:${i<k?c:'#3d3226'}"></span>`).join(''); return `<div style="font-size:.85em;margin:2px 0">${x[12]==='dead'?'<b style="color:#ff6b6b">DEAD</b> ':x[12]==='stable'?'<b style="color:#9fe39f">Stable</b> ':''}Saves ${dot(x[9]||0,3,'#3fbf3f')} Fails ${dot(x[10]||0,4,'#e02424')}${x[11]?` <b style="color:#ff6b6b">−${x[11]} HP</b>`:''}</div>` }
+let trackOpen=LS.get('flare.pl.track',innerWidth>=900);
+function drawTrack(){ let el=document.getElementById('itrack');
+  if(!INIT){ if(el) el.remove(); document.body.classList.remove('itr'); return }
+  if(!document.getElementById('trackcss')){ const s=document.createElement('style'); s.id='trackcss'; s.textContent=`@keyframes hpblink{50%{opacity:.3}}
+   #itrack{position:fixed;right:0;top:0;bottom:0;width:310px;background:#1c1712;color:#f3e9d6;z-index:60;overflow:auto;border-left:4px solid #7a1c12;font-size:.92em;box-shadow:-4px 0 12px rgba(0,0,0,.35)}
+   #itrack button{min-height:34px} #itrack .it-h{position:sticky;top:0;background:#7a1c12;color:#fff;padding:.4em .6em;display:flex;gap:.4em;align-items:center;justify-content:space-between}
+   #itrack .it-e{padding:.35em .6em;border-bottom:1px solid #3a2f24} #itrack .it-e.cur{background:#3a2a18;border-left:5px solid #ffd24a} #itrack .it-e.down{opacity:.5}
+   #itrack .chip{display:inline-block;background:#3d3226;border:1px solid #6b5a44;border-radius:10px;padding:0 .45em;margin:2px 2px 0 0;font-size:.85em}
+   #itrack .it-log{padding:.4em .6em;font-size:.88em;color:#e9dcc3} #itrack .it-log div{border-left:3px solid #7a1c12;padding-left:.4em;margin:.2em 0}
+   #itrack label{display:block} #itrack select,#itrack input{width:100%;margin:.15em 0;min-height:34px;box-sizing:border-box}
+   @media(min-width:900px){ body.itr #main,body.itr header,body.itr #calbar{margin-right:316px} }
+   @media(max-width:899px){ #itrack{top:auto;max-height:75vh;width:min(92vw,360px);border-top:4px solid #7a1c12;border-radius:10px 0 0 0} #itrack.shut .it-b{display:none} }
+   #itrack.shut{bottom:0;top:auto;overflow:hidden} #itrack.shut .it-b{display:none}`; document.head.appendChild(s) }
+  if(!el){ el=document.createElement('div'); el.id='itrack'; el.setAttribute('aria-label','Initiative'); document.body.appendChild(el) }
+  el.className=trackOpen?'':'shut'; document.body.classList.toggle('itr',trackOpen&&innerWidth>=900);
+  const cur=INIT.o[INIT.c], mine=((LS.get('flare.pl.sheet',null)||{}).st?.name||'').toLowerCase();
+  const opt=sel=>INIT.o.map(x=>`<option value="${x[7]}"${sel&&String(x[0]).toLowerCase()===sel?' selected':''}>${esc(x[0])}</option>`).join('');
+  el.innerHTML=`<div class="it-h"><b>⚔ Round ${INIT.r}</b><span style="flex:1;font-size:.9em">Now: <b>${esc(cur?cur[0]:'')}</b></span><button class="alt" id="itTog" aria-expanded="${trackOpen}" style="width:auto;margin:0;padding:0 .6em">${trackOpen?'Hide':'Show'}</button></div>
+   <div class="it-b">${INIT.o.map((x,i)=>`<div class="it-e ${i===INIT.c?'cur':''} ${x[2]===2?'down':''}"><div style="display:flex;justify-content:space-between;gap:.4em"><b>${i===INIT.c?'▶ ':''}${esc(x[0])}</b><span style="font-size:.85em">${x[3]!=null?(x[11]?'−'+x[11]:x[3])+' / '+x[4]+(x[8]?' +'+x[8]:''):(x[2]===2?'Down':x[2]===1?'Bloodied':'')}</span></div>${trackBar(x)}${x[6]?`<span class="chip">▲ ${x[6]} ft up</span>`:''}${x[2]===2&&x[1]===0?trackDS(x):''}${(x[5]||[]).map(e=>{ const m=/^(.*?)\s(\d+)$/.exec(e); return `<span class="chip">${esc(m?m[1]:e)}${m?' · '+m[2]+' rd'+(m[2]==='1'?'':'s'):''}</span>` }).join('')}</div>`).join('')}
+    <div class="it-log"><b>What just happened</b>${(INIT.lg||[]).slice().reverse().map(l=>`<div>${esc(l)}</div>`).join('')||'<div class="muted">Nothing yet.</div>'}</div>
+    <form id="itf" style="padding:.4em .6em .8em;border-top:1px solid #3a2f24"><b>Enter damage or healing</b>
+     <label>Who<select id="itto">${opt(mine)}</select></label>
+     <div style="display:flex;gap:.4em"><input id="itamt" type="number" min="1" inputmode="numeric" placeholder="Amount" required style="flex:1"><select id="itkind" style="flex:1"><option value="dmg">Damage</option><option value="heal">Healing</option></select></div>
+     <label>From<select id="itby"><option value="">(say who)</option>${opt('')}</select></label>
+     <label>Type<select id="itty">${DTY.map(d=>`<option value="${d}">${d?d[0].toUpperCase()+d.slice(1):'(type, if any)'}</option>`).join('')}</select></label>
+     <button>Send to the DM</button> <span id="itm" class="msg" role="status"></span></form></div>`;
+  $('#itTog').onclick=()=>{ trackOpen=!trackOpen; LS.set('flare.pl.track',trackOpen); drawTrack() };
+  $('#itf').onsubmit=async e=>{ e.preventDefault(); const amt=+$('#itamt').value; if(!amt) return; const msg={t:'pdmg',id:Math.random().toString(36).slice(2,12),to:+$('#itto').value,amt,kind:$('#itkind').value,by:$('#itby').value?+$('#itby').value:null,type:$('#itty').value,who:(LS.get('flare.pl.sheet',null)||{}).st?.name||''};
+    $('#itm').textContent='Sending…'; try{ await sendUp(msg); $('#itm').textContent='Sent. The tracker updates in a moment.'; $('#itamt').value='' }catch(err){ $('#itm').textContent='Could not reach the DM. Tell them.' } }; }
+addEventListener('resize',()=>{ if(INIT) document.body.classList.toggle('itr',trackOpen&&innerWidth>=900) });
 function initView(){ VIEW='init'; clearUrls(); if(!INIT){home();return} $('#title').textContent='Initiative · Round '+INIT.r;
   $('#main').innerHTML='<ol class="ord">'+INIT.o.map((x,i)=>`<li class="${i===INIT.c?'cur':''} ${x[2]===2?'down':''}"><span>${esc(x[0])}${x[6]?` <span class="fly">▲ ${x[6]} ft</span>`:''}${x[5]&&x[5].length?`<br><span class="eff">${esc(x[5].join(' · '))}</span>`:''}</span><span class="hpw">${x[3]!=null?hpBar(x):`<span class="${x[2]===1?'blood':''}">${x[2]===2?'Down':x[2]===1?'Bloodied':''}</span>`}</span></li>`).join('')+'</ol>'; }
 document.addEventListener('click',e=>{ if(e.target.closest('#ibar')) initView() });
@@ -217,7 +255,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796841293'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796842333'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
