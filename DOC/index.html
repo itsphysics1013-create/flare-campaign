@@ -45,7 +45,7 @@ async function unwrap(pass,kf){
 }
 async function startWorker(){
   if(!('serviceWorker' in navigator)) throw new Error('This browser cannot run the table book (no service worker). Use Chrome, Edge, Firefox or Safari over https.');
-  await navigator.serviceWorker.register('sw.js');
+  { const reg=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}); try{ await reg.update() }catch(e){} }
   const reg=await navigator.serviceWorker.ready;
   if(!navigator.serviceWorker.controller) await new Promise(r=>{navigator.serviceWorker.addEventListener('controllerchange',r,{once:true});setTimeout(r,4000)});
   navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='need-keys'&&e.ports[0])e.ports[0].postMessage(KEYS||{})});

@@ -36,7 +36,7 @@ async function vaultUrl(path){
 }
 async function serve(req, path){
   if (!encKey && !(await askClients())) return new Response('Locked. Open the DM site and enter the passcode.', {status:401});
-  const r = await fetch(await vaultUrl(path), {cache:'force-cache'});
+  const r = await fetch(await vaultUrl(path), {cache:'no-cache'});   // ask the server each time: a new version must never be hidden by an old saved copy
   if (!r.ok) return new Response('Not found: ' + path, {status:404});
   const buf = new Uint8Array(await r.arrayBuffer());
   let plain;
