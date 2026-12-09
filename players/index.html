@@ -55,8 +55,9 @@ async function openMsg(b64s){ const buf=b64d(b64s), key=await crypto.subtle.impo
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)))); }
 async function handle(m,live){
   if(m.t==='init'){ const was=!!INIT; INIT=m.off?null:m; if(INIT) INIT.at=Date.now(); drawBar(); drawTrack(); if(VIEW==='init'||(live&&!was&&INIT)) initView(); if(!INIT&&VIEW==='init') home(); }
-  else if(m.t==='ask'&&live){ const mine=(LS.get('flare.pl.sheet',null)||{}).st?.name||''; $('#askt').textContent=m.text; const can=!mine||mine.toLowerCase()===String(m.to||'').toLowerCase();
-    $('#askb').innerHTML=can?m.opts.map(o=>`<button data-ans="${esc(o)}">${esc(o)}</button>`).join(''):'<button class="alt" data-ans="">Close</button>'; $('#askbox').hidden=false;
+  else if(m.t==='ask'&&live){ if(!forMe(m.to)) return; const mine=(LS.get('flare.pl.sheet',null)||{}).st?.name||''; let opts=m.opts.slice(), txt=m.text; if(opts.includes('No reaction')){ const R=(LS.get('flare.pl.res',{})||{})[m.to]; try{ const Mx=aeMine(m.to); if(Mx&&Mx.ru){ opts=['No reaction']; txt+='\n(Your reaction is already used this round.)' } else if(R){ const rx=kitOf(m.to,R).filter(a=>a.cost==='R').map(a=>a.name.replace(/ \(.*$/,'').toLowerCase()); opts=opts.filter(o=>o==='No reaction'||rx.some(r=>o.toLowerCase().startsWith(r)||r.startsWith(o.replace(/ \(.*$/,'').toLowerCase()))) } }catch(e){} }
+    $('#askt').textContent=txt; const can=true;
+    $('#askb').innerHTML=can?opts.map(o=>`<button data-ans="${esc(o)}">${esc(o)}</button>`).join(''):'<button class="alt" data-ans="">Close</button>'; $('#askbox').hidden=false;
     $('#askb').querySelectorAll('button').forEach(b=>b.onclick=async()=>{ $('#askbox').hidden=true; setTimeout(nextNote,50); if(b.dataset.ans){ try{await sendUp({t:'ans',id:m.id,v:b.dataset.ans,by:mine})}catch(e){ toast('Could not reach the DM. Tell them your answer.') } } }); }
   else if(m.t==='ans'&&live){ if(!document.getElementById('nok')){ $('#askbox').hidden=true; nextNote() } }
   else if(m.t==='prep'){ const P=LS.get('flare.pl.prep',{}); P[m.n]={max:m.max,list:m.list,always:m.always||[],sel:m.sel||[],lock:!!m.lock,day:m.day}; LS.set('flare.pl.prep',P); $('#prepb').hidden=false; if(VIEW==='prep') prepView(); }
@@ -66,7 +67,7 @@ async function handle(m,live){
   else if(m.t==='act'){ LS.set('flare.pl.act',m.names||[]); if(VIEW==='res') resView(); }
   else if(m.t==='res'){ const R=LS.get('flare.pl.res',{}); R[m.n]=m.s; LS.set('flare.pl.res',R); $('#resb').hidden=false; if(VIEW==='res') resView(); }
   else if(m.t==='loc'){ HERE=m.h; LS.set('flare.pl.here',HERE); if(m.s) LS.set('flare.pl.sub',m.s); if(VIEW==='now') setTimeout(nowView,300); if(VIEW==='home') home(); else if(VIEW==='grid') gridView(); }
-  else if(m.t==='note'&&live){ NQ.push(m.text); nextNote() }
+  else if(m.t==='note'&&live){ if(!forMe(m.who)) return; NQ.push(m.text); nextNote() }
   else if(m.t==='cre'){ const got=LS.get('flare.pl.sight',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'cr/'+m.c+'.json'); got.push({c:m.c,imgs:j.imgs}); LS.set('flare.pl.sight',got)}catch(e){return} } if(live) sightings('New sighting.'); }
   else if(m.t==='npc'){ const got=LS.get('flare.pl.people',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'np/'+m.c+'.json'); got.push({c:m.c,name:j.name,imgs:j.imgs}); LS.set('flare.pl.people',got)}catch(e){return} } if(live) people('Someone new.'); }
   else if(m.t==='hex'){ if(!HEXKEYS[m.h]){ try{const kf=await (await fetch('h/'+m.h+'/k.json')).json(); HEXKEYS[m.h]=await unwrap(m.w,kf); LS.set('flare.pl.hex',HEXKEYS)}catch(e){return} } if(live) hex(m.h); else if(VIEW==='home') home(); } }
@@ -76,6 +77,7 @@ async function listen(){ if(!INDEX.relay) return; const url=relayBase()+'/'+INDE
   const es=new EventSource(url+'/sse'); es.onmessage=async ev=>{ try{const j=JSON.parse(ev.data); if(j.event&&j.event!=='message') return; await handle(await openMsg(j.message),true)}catch(e){} }; }
 const NQ=[]; function nextNote(){ if(!$('#askbox').hidden||!NQ.length) return; $('#askt').textContent=NQ[0]; $('#askt').style.whiteSpace='pre-wrap'; $('#askb').innerHTML='<button id="nok">Got it'+(NQ.length>1?' ('+(NQ.length-1)+' more)':'')+'</button>'; $('#askbox').hidden=false; $('#nok').onclick=()=>{ NQ.shift(); $('#askbox').hidden=true; nextNote() }; $('#nok').focus() }
 let toastT=null; function toast(t){ const el=$('#toast'); el.textContent=t; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>el.hidden=true,7000) }
+function forMe(who){ if(!who) return true; const sel=LS.get('flare.pl.resfor',''), mine=((LS.get('flare.pl.sheet',null)||{}).st?.name||''); if(sel==='*') return true; const w=String(who).toLowerCase(); if(!sel&&!mine) return true; return [sel,mine].filter(Boolean).some(x=>String(x).toLowerCase()===w) }
 function hpBar(x){ const f=Math.max(0,Math.min(1,x[4]?x[3]/x[4]:0)), blood=f<=0.5, col=x[2]===2?'#555':blood?'#7a0c0c':'hsl('+Math.round(120*(f-0.5)/0.5)+',70%,40%)', word=x[2]===2?'down':blood?'bloodied':f>=1?'unhurt':'hurt';
   return `<span class="hpb" role="img" aria-label="Hit points: ${word}"><span style="width:${Math.round(f*100)}%;background:${col}"></span></span>${x[2]===2?'<span class="blood">Down</span>':blood?'<span class="blood">Bloodied</span>':''}`; }
 function drawBar(){ const b=$('#ibar'); if(!INIT){b.hidden=true;return} const cur=INIT.o[INIT.c]; b.hidden=false; b.innerHTML=INIT.go?'Round '+INIT.r+' · Now: <b>'+esc(cur?cur[0]:'')+'</b>'+(INIT.o.length>1?' · Next: '+esc(INIT.o[(INIT.c+1)%INIT.o.length][0]):''):'Round 0 · rolling initiative'; }
@@ -487,7 +489,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796849507'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796849656'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
