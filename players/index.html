@@ -217,7 +217,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796840972'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796841293'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
@@ -232,7 +232,7 @@ async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here
   const pick=(a,salt)=>{ if(!a||!a.length) return ''; let n=7; const k=(sub||h)+'|'+LS.get('flare.pl.cal','')+'|'+salt; for(let i=0;i<k.length;i++) n=(n*31+k.charCodeAt(i))>>>0; return a[n%a.length] };
   const night=N&&N.seg===3, B=s.sense||{};
   const sens=B.h?(night?'You see very little, and you are aware of how little that is. ':'You see '+pick(B.s,'s')+'. ')+'You hear '+pick(B.h,'h')+'. It smells of '+pick(B.m,'m')+', and you can taste it on your tongue as well. And you feel '+pick(B.f,'f')+'.':'';
-  html+=box(`${esc(s.name||('TS-'+s.id))} <span class="muted" style="font-size:.7em">TS-${esc(s.id)}${s.terrain?' · '+esc(s.terrain):''}</span>`, ra('The weather',N&&N.ra)+ra('What you see',s.ra)+ra('And the rest of the senses',sens)+(s.owner?`<p class="muted">Who holds this ground: <b>${esc(s.owner)}</b></p>`:''));
+  html+=box(`TS-${esc(s.id)}${s.terrain?' · '+esc(s.terrain):''}`, ra('The weather',N&&N.ra)+ra('What you see',s.ra)+ra('And the rest of the senses',sens)+(s.owner?`<p class="muted">Who holds this ground: <b>${esc(s.owner)}</b></p>`:''));
   if(s.ld) html+=box('Description',`<p>${esc(s.ld)}</p>`);
   html+=box('Views of other places',`<p><b>What you can see from here:</b> ${esc(s.v||'')}</p><p><b>What stands out:</b> ${esc(s.a||'')}</p>`+(s.imgs&&s.imgs.length?`<div class="pics">${s.imgs.map(f=>`<figure><img data-f="${esc(f)}" data-cap="" alt="picture" loading="lazy"></figure>`).join('')}</div>`:'')+(m.spy&&m.spy.length?`<p class="muted" style="margin-top:.6em">Through the spyglass</p><div class="pics">${m.spy.map(x=>`<figure><img data-f="${esc(x.f)}" data-cap="" alt="spyglass view" loading="lazy"><figcaption>Looking at ${esc(x.to)}</figcaption></figure>`).join('')}</div>`:''));
   html+=box('The parcel',`<h3>Plants</h3>${pics(root,s.fl)}<h3>Creatures</h3>${pics(root,s.fa)}<h3>What can be taken</h3>${pics(root,s.sa)}<h3>Handout</h3><p>${esc(s.ho&&s.ho!=='None.'?'Ask the DM: there is something here to hand over.':'None.')}</p>`);
