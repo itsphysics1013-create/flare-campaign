@@ -29,9 +29,12 @@ function stats(fields){ const N={}; for(const [k,v] of Object.entries(fields)){ 
   defs.split(/\n|;/).forEach(line=>{ const m=/(Resistances?|Immunities|Immunity)\s*[-:]\s*(.+)/i.exec(line); if(m) m[2].split(/,|\band\b/).forEach(w=>{ const t=w.trim().toLowerCase().split(' ')[0]; if(t) (/^Res/i.test(m[1])?res:imm).push(t) }) });
   const money={}; ['cp','sp','ep','gp','pp'].forEach(c=>{ const v=num(fields[c.toUpperCase()]); money[c]=v==null?0:v });
   const items=[]; F.filter(([k])=>/^Eq Name\d+$/.test(k)).sort((a,b)=>idx(a[0])-idx(b[0])).forEach(([k,v])=>{ const q=num(fields['Eq Qty'+idx(k)]); if(v) items.push({n:v.trim(),qty:q==null?1:q}) });
-  return {money,items,spells,slots,hitDie:hd?+hd[2]:null,hitDice:hd?+hd[1]:null,res,imm,name:g('charactername','charname','name'),player:g('playername','player'),classText:cl,classes,level,species:g('race','species'),background:g('background'),ab,skills:sk,
+  return {weapons:weapons(fields),money,items,spells,slots,hitDie:hd?+hd[2]:null,hitDice:hd?+hd[1]:null,res,imm,name:g('charactername','charname','name'),player:g('playername','player'),classText:cl,classes,level,species:g('race','species'),background:g('background'),ab,skills:sk,
     ac:num(g('ac','armorclass')),init:num(g('init','initiative')),speed:g('speed'),maxhp:num(g('maxhp','hpmax','hitpointmaximum','maxhitpoints')),pb:num(g('profbonus','proficiencybonus'))||2+Math.floor((level-1)/4),
     pp:num(g('passive1','passiveperception','passivewisdomperception','passive')),shield:Object.values(fields).some(v=>/\bshield\b/i.test(v))}; }
+function weapons(fields){ const out=[], F=Object.entries(fields||{}), by={}; F.forEach(([k,v])=>{ const n=norm(k); let m;
+    if((m=/^wpnname(\d*)$/.exec(n))){ const i=m[1]||'1'; (by[i]=by[i]||{}).n=v } else if((m=/^wpn(\d+)atkbonus$/.exec(n))){ (by[m[1]]=by[m[1]]||{}).hit=v } else if((m=/^wpn(\d+)damage$/.exec(n))){ (by[m[1]]=by[m[1]]||{}).dmg=v } else if((m=/^wpnnotes?(\d+)$/.exec(n))){ (by[m[1]]=by[m[1]]||{}).note=v } });
+  Object.keys(by).sort((a,b)=>a-b).forEach(i=>{ const w=by[i]; if(w.n&&String(w.n).trim()) out.push({n:String(w.n).trim(),hit:String(w.hit||'').trim(),dmg:String(w.dmg||'').trim(),note:String(w.note||'').trim()}) }); return out }
 function checks(st){ const out=[], fmt=n=>(n>=0?'+':'')+n, cn=st.classes.map(x=>x.c.toLowerCase().split(' ')[0]);
   const dieOf=i=>DIE[cn[i]]||(st.classes.length===1?st.hitDie:null);
   if(st.classes.length&&st.ab.con.mod!=null&&cn.every((c,i)=>dieOf(i))){ let hp=0; st.classes.forEach((x,i)=>{const d=dieOf(i); hp+=i===0?d+(x.l-1)*(d-2):x.l*(d-2)}); hp+=st.ab.con.mod*st.level;
@@ -59,5 +62,5 @@ function db(){return new Promise((res,rej)=>{const r=indexedDB.open('flare-sheet
 async function putFile(key,blob){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(blob,key);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
 async function getFile(key){const d=await db();return new Promise((res,rej)=>{const q=d.transaction('f').objectStore('f').get(key);q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error)})}
 async function delFile(key){const d=await db();return new Promise(res=>{const t=d.transaction('f','readwrite');t.objectStore('f').delete(key);t.oncomplete=()=>res()})}
-window.FlareSheet={parse,stats,checks,putFile,getFile,delFile};
+window.FlareSheet={parse,stats,checks,weapons,putFile,getFile,delFile};
 })();
