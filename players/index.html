@@ -62,6 +62,7 @@ async function handle(m,live){
   else if(m.t==='prep'){ const P=LS.get('flare.pl.prep',{}); P[m.n]={max:m.max,list:m.list,always:m.always||[],sel:m.sel||[],lock:!!m.lock,day:m.day}; LS.set('flare.pl.prep',P); $('#prepb').hidden=false; if(VIEW==='prep') prepView(); }
   else if(m.t==='prepset'){ const P=LS.get('flare.pl.prep',{}); if(P[m.n]){ P[m.n].sel=m.sel||[]; P[m.n].lock=!!m.lock; LS.set('flare.pl.prep',P); if(VIEW==='prep'&&!prepBusy) prepView(); } }
   else if(m.t==='cal'){ LS.set('flare.pl.cal',m.d); LS.set('flare.pl.wx',m.w||''); drawCal(); }
+  else if(m.t==='mapreset'){ const last=LS.get('flare.pl.reset',0); if(m.at&&m.at<=last) return; LS.set('flare.pl.reset',m.at||Date.now()); for(const k in HEXKEYS) delete HEXKEYS[k]; LS.set('flare.pl.hex',HEXKEYS); HERE=''; LS.set('flare.pl.here',''); if(VIEW==='home'||VIEW==='grid') home(); }
   else if(m.t==='act'){ LS.set('flare.pl.act',m.names||[]); if(VIEW==='res') resView(); }
   else if(m.t==='res'){ const R=LS.get('flare.pl.res',{}); R[m.n]=m.s; LS.set('flare.pl.res',R); $('#resb').hidden=false; if(VIEW==='res') resView(); }
   else if(m.t==='loc'){ HERE=m.h; LS.set('flare.pl.here',HERE); if(VIEW==='home') home(); else if(VIEW==='grid') gridView(); }

@@ -66,7 +66,7 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textCon
 (async()=>{const k=store.get('flare.dm.keys',null)||JSON.parse(sessionStorage.getItem('flare.dm.keys')||'null');
   if(k){try{$('#msg').textContent='Opening…';await openBook(k)}catch(e){$('#msg').textContent=e.message||String(e)}}})();
 
-const TABS=[['planner','Planner'],['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['figures','Figures'],['sites','Sites'],['init','Initiative'],['spells','Rules'],['sheets','Characters'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
+const TABS=[['planner','Planner'],['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['figures','Figures'],['init','Initiative'],['spells','Rules'],['sheets','Characters'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
 const FRAMES={island:'app/island/index.html',regalport:'app/regalport/index.html',planner:'app/planner/index.html',figures:'app/figures/index.html'};
 function buildNav(){ $('#nav').innerHTML=TABS.map(([id,t])=>`<button data-t="${id}">${t}</button>`).join('');
   $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)}); }
@@ -204,7 +204,7 @@ const MONTHS=['Zarantyr','Olarune','Therendor','Eyre','Dravago','Nymm','Lharvion
 function calDate(d){ const a=3*28+(d-1), y=998+Math.floor(a/336), r=((a%336)+336)%336, m=Math.floor(r/28), dom=r%28+1; return {dom,month:MONTHS[m],wd:WDAYS[(dom-1)%7],y,text:WDAYS[(dom-1)%7]+', '+dom+' '+MONTHS[m]+' '+y+' YK'} }
 function calPhase(d){ return d<=0?'Regalport':d<6?'At sea':d<=28?'On the island':'Marooned' }
 const CALEV=[[-7,'First crier sheet (21 Therendor)'],[-3,'Second crier sheet (25 Therendor)'],[0,'Third crier sheet; the Writ of Credit is sealed (28 Therendor)'],[1,'The hull clears Greentarn'],[4,'The Squall'],[5,'The Field Guide is handed over'],[6,'Landfall at Crab Mouth Lagoon, TS-14-01. Stores for 21 days are landed'],[8,'The guest (Day 8 scene)'],[13,'Suggested rest day at the Charter station'],[22,'A Deathguard scholar (Saevel Tolaen) reaches the station by Lyrandar boat, if he was met in Regalport'],[20,'Suggested rest day at the Charter station'],[26,'Last day of landed stores'],[28,'The Churning Day: the return hull is due, and is wrecked on the sandbar. Aryth, the Gateway moon (Lhazaar\'s mother, in folklore), is full that night'],[30,"PROPOSAL: the master's sea-chest comes ashore (cryptex word)"]];
-function calPush(){ push({t:'cal',d:S.cal.day,w:wxText(S.cal.day)[0]}); if($('#wx')) renderWx(); if($('#deleg')) renderDeleg() }
+function calPush(){ push({t:'cal',d:S.cal.day,w:wxText(S.cal.day)[0]}); wxOut(); if($('#wx')) renderWx(); if($('#deleg')) renderDeleg() }
 function calSet(d,why){ const C=S.cal; d=Math.max(-27,Math.min(336,Math.round(d))); if(d===C.day) return; C.day=d; logEv('Calendar: '+calDate(d).text+' · '+(d>=1?'Day '+d+' · ':'')+calPhase(d)+(why?' ('+why+')':''));
   if(d>=1){ try{ const w=wb(); w.day=d; localStorage.setItem(WBKEY,JSON.stringify(w)); C.wbSeen=d; const f=document.getElementById('fr-island'); if(f) f.remove() }catch(e){} }
   save(); calPush(); renderCal(); syncPlanner() }
@@ -282,11 +282,18 @@ function syncIsland(from){ try{ const w=wb(); if(w.loc!==S.loc){ w.loc=S.loc; lo
   if(from!=='island'){ const f=document.getElementById('fr-island'); try{ f&&f.contentWindow.postMessage({t:'shellLoc',loc:S.loc},location.origin) }catch(e){} } }
 function syncPlanner(from){ const hex=S.loc.slice(0,5), day=(S.cal||{}).day, abs=typeof day==='number'?ABS0+day:null;
   try{ const p=JSON.parse(localStorage.getItem(PKEY)||'null'); if(p&&p.setup){ let ch=false; if(p.setup.hex!==hex){ p.setup.hex=hex; p.setup.region='Trebaz Sinara'; ch=true } if(abs!=null&&p.abs!==abs){ p.abs=abs; ch=true } if(ch) localStorage.setItem(PKEY,JSON.stringify(p)) } }catch(e){}
-  if(from!=='planner'){ const f=document.getElementById('fr-planner'); try{ f&&f.contentWindow.postMessage({t:'shellSync',hex,abs},location.origin) }catch(e){} } }
+  if(from!=='planner'){ const f=document.getElementById('fr-planner'); try{ f&&f.contentWindow.postMessage({t:'shellSync',hex,abs,wx:wxNow(),sites:sitesFor(hex)},location.origin) }catch(e){} } }
+function sitesFor(hex){ const out=(D.sites||[]).filter(x=>x.at&&x.at.slice(0,5)===hex).map(x=>({id:x.id,title:x.title,at:x.at.length>5?x.at:x.at+'-01',kind:'Keyed site'}));
+  Object.keys(D.sets||{}).filter(k=>k.startsWith(hex)).forEach(k=>out.push({id:'',title:(D.sets[k].title||D.sets[k].name||'Set piece'),at:k,kind:'Set piece'}));
+  (D.hexes.find(h=>h.id===hex)||{subs:[]}).subs.forEach(s=>{ if(!out.some(o=>o.at===s.id)) out.push({id:'',title:s.name,at:s.id,kind:'Quick stop'}) }); return out }
 addEventListener('message',e=>{ if(e.origin!==location.origin||!e.data) return; const m=e.data;
   if(m.t==='frameLoc'){ let loc=String(m.loc||''); if(/^TS-\d\d$/.test(loc)) loc=S.loc.slice(0,5)===loc?S.loc:loc+'-01'; if(loc!==S.loc) setLoc(loc,m.from==='planner'?'Planner':'Island tab',m.from); }
-  if(m.t==='plannerDay'){ const was=S.plan; S.plan={abs:m.abs,date:m.date,hex:m.hex,enc:m.enc||[]}; save();
-    if(was&&typeof m.abs==='number'&&m.abs!==was.abs){ S.cal=Object.assign({day:-7,enc:{},voy:{}},S.cal||{}); const d=m.abs-ABS0; if(d>=-27&&d<=336&&d!==S.cal.day) calSet(d,'set in the Planner') }
+  if(m.t==='wxRoll'){ wxReroll(); renderWx(); syncPlanner() }
+  if(m.t==='wxSeg'){ setSeg(m.seg,m.from||''); renderWx() }
+  if(m.t==='islPhase'){ const s=m.phase>=4?3:m.phase>=3?2:m.phase>=1?1:0; setSeg(s,'Island tab'); if(typeof m.day==='number'&&m.day>=1&&S.cal&&m.day!==S.cal.day) calSet(m.day,'Island tab'); renderWx() }
+  if(m.t==='openSite'){ S.site=m.id; save(); show('sites') }
+  if(m.t==='plannerDay'){ const was=S.plan, fxch=JSON.stringify((was&&was.fx)||[])!==JSON.stringify(m.fx||[]); S.plan={abs:m.abs,date:m.date,hex:m.hex,enc:m.enc||[],fx:m.fx||[]}; save(); if(fxch) wxOut();
+    if(m.userDate&&typeof m.abs==='number'){ S.cal=Object.assign({day:-7,enc:{},voy:{}},S.cal||{}); const d=m.abs-ABS0; if(d>=-27&&d<=336&&d!==S.cal.day) calSet(d,'set in the Planner') }
     renderPlan(); } });
 function renderPlan(){ const el=$('#plan'); if(!el) return; const P=S.plan;
   if(!P){ el.innerHTML='<p class="muted">Nothing from the Planner yet. Start on the Planner tab: where the party is, the date and the day\'s encounters. They all land here, and the players\' map follows the hex.</p>'; return }
@@ -372,9 +379,40 @@ const WXT=[['Clear and hot',4,'Water use doubles. Heavy armour: Constitution sav
  ['Strong wind off the sea',1,'Disadvantage on ranged weapon attacks and on Perception by hearing. Smoke and signal fires do not carry.'],
  ['Thunderstorm',1,'As rain all day, with strong wind. No travel by boat. Anyone on a summit or the open beach at the storm\'s height: 1 in 20 chance of a strike (4d10 lightning, Dexterity save DC 15 for half).'],
  ['Ash fall',1,'Near the volcano (TS-05, 06, 07, 11, 17, 18): lightly obscured, and a Constitution save DC 10 each hour or coughing gives disadvantage on Stealth. Elsewhere: a grey haze, no effect.']];
-function wxFor(d){ const C=S.cal||{}; C.wx=C.wx||{}; if(C.wx[d]!=null) return WXT[C.wx[d]]; let h=(d*2654435761)>>>0; h=(h^(h>>>13))>>>0; const tot=WXT.reduce((a,w)=>a+w[1],0); let r=h%tot; for(const w of WXT){ if(r<w[1]) return w; r-=w[1] } return WXT[0] }
-function wxText(d){ if(d===4) return ['The Squall','At sea. The scene for voyage day 4.']; if(d===28) return ['Red sky. The stars are falling','The Churning Day. Weather is the least of it.']; if(d<=0) return ['Regalport: cold rain off the harbour','No effect in town.']; if(d<=5) return ['At sea: '+wxFor(d)[0].toLowerCase(),'Shipboard. No effect unless the day\'s scene says so.']; const w=wxFor(d); return [w[0],w[2]] }
-function renderWx(){ const el=$('#wx'); if(!el) return; const d=(S.cal||{}).day??-7, w=wxText(d); el.innerHTML=`<p><span class="big">${esc(w[0])}</span></p><p>${esc(w[1])}</p>${d>=6&&d!==28?`<div class="row"><button class="alt small" id="wxre">Roll again</button><select id="wxset" aria-label="Set the weather"><option value="">or set it…</option>${WXT.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join('')}</select></div>`:''}<p class="muted">Rolled once for each day and kept. Players see the headline under the date on their phones.</p>`;
+function wxFor(d){ const K=D.wx2.kinds[wxDay(d).seg[0]]; return [K.n,0,K.fx] }
+// ---------- Weather: one 2d6 roll a day, three segments (morning, noon, evening) and night ----------
+const SEGN=['Morning','Noon','Evening','Night'];
+function wxArc(r){ const A=D.wx2.arc[r]; const seg=A.map((k,i)=>{ const m=/^(\w+)\?(\d)$/.exec(k); return m?(d(6)<=+m[2]?m[1]:A[i-1]):k }); return {r,seg,v:Math.floor(Math.random()*3)} }
+function wxDay(dy){ const C=S.cal=Object.assign({day:-7,enc:{},voy:{}},S.cal||{}); C.wx2=C.wx2||{}; if(!C.wx2[dy]){ C.wx2[dy]=wxArc(d(6)+d(6)); store.set(SKEY,S) } return C.wx2[dy] }
+function wxIsland(d){ return d>=6&&d!==28 }
+function wxSegIx(){ return Math.min(3,Math.max(0,S.seg||0)) }
+function wxKind(d,s){ const W=wxDay(d); return W.seg[Math.min(2,s)] }
+function wxRead(d,s){ const W=wxDay(d), X=D.wx2, k=W.seg[Math.min(2,s)];
+  if(s===3){ const L=k==='still'?X.night.calm:X.night.night; return L.length?L[W.v%L.length]:'' }
+  if(s===0){ const L=X.morning[k]||[]; return L.length?L[W.v%L.length]:'' }
+  const prev=W.seg[s-1]; if(prev!==k&&X.trans[prev+'>'+k]) return X.trans[prev+'>'+k];
+  return (s===1?X.noon[k]:X.evening[k])||((X.morning[k]||[])[0])||'' }
+function wxText(d){ if(d===4) return ['The Squall','At sea. The scene for voyage day 4.']; if(d===28) return ['Red sky. The stars are falling','The Churning Day. Weather is the least of it.']; if(d<=0) return ['Regalport: cold rain off the harbour','No effect in town.'];
+  if(d<=5){ const K=D.wx2.kinds[wxKind(d,0)]; return ['At sea: '+K.n.toLowerCase(),'Shipboard. No effect unless the day\'s scene says so.'] }
+  const s=wxSegIx(), K=D.wx2.kinds[wxKind(d,s)]; return [K.n+(s===3?' (night)':' · '+SEGN[s].toLowerCase()),K.fx] }
+function wxNow(d){ d=d??((S.cal||{}).day??-7); if(!wxIsland(d)) { const w=wxText(d); return {day:d,island:false,head:w[0],fx:w[1],seg:wxSegIx(),fxp:(S.plan&&S.plan.fx)||[]} }
+  const W=wxDay(d); return {day:d,island:true,r:W.r,seg:wxSegIx(),segs:[0,1,2].map(s=>{ const k=W.seg[s], K=D.wx2.kinds[k]; return {k,n:K.n,fx:K.fx,cls:K.cls,ra:wxRead(d,s)} }),night:wxRead(d,3),fxp:(S.plan&&S.plan.fx)||[]} }
+function wxOut(){ try{ const n=wxNow(); localStorage.setItem('flare.wx.now',JSON.stringify(n)); ['island','planner'].forEach(id=>{ const f=document.getElementById('fr-'+id); try{ f&&f.contentWindow.postMessage({t:'shellWx',now:n},location.origin) }catch(e){} }) }catch(e){} }
+function setSeg(s,why){ s=Math.min(3,Math.max(0,+s||0)); if(s===S.seg) return; S.seg=s; S.tod=s===3?'night':'day'; logEv('Time of day: '+SEGN[s]+(why?' ('+why+')':'')); save(); calPush(); wxOut(); if($('#snd')) renderSnd() }
+function wxReroll(dy,r){ dy=dy??S.cal.day; if(!wxIsland(dy)&&dy>5) return; S.cal.wx2=S.cal.wx2||{}; S.cal.wx2[dy]=wxArc(r||d(6)+d(6)); const W=S.cal.wx2[dy]; logEv('Weather, Day '+dy+' (2d6 '+W.r+'): '+W.seg.map(k=>D.wx2.kinds[k].n).join(' → ')); save(); calPush(); wxOut() }
+function renderWx(){ const el=$('#wx'); if(!el) return; const d=(S.cal||{}).day??-7;
+  if(!wxIsland(d)){ const w=wxText(d); el.innerHTML=`<p><span class="big">${esc(w[0])}</span></p><p>${esc(w[1])}</p><p class="muted">The island's weather starts at landfall (Day 6).</p>`; return }
+  const n=wxNow(d), s=n.seg, col={bad:'#b8503a',good:'#4f7a3a',ok:'#8a7b5c',omen:'#6b4a8a'};
+  el.innerHTML=`<div class="row" role="group" aria-label="Time of day">${SEGN.map((x,i)=>`<button class="${s===i?'':'alt'} small" data-seg="${i}" aria-pressed="${s===i}">${x}</button>`).join('')}</div>
+   ${n.segs.map((g,i)=>`<div style="border-left:5px solid ${col[g.cls]||'#888'};padding:.35em .7em;margin:.5em 0;background:${s===i||(s===3&&i===2)?'#fff':'transparent'}"><b>${SEGN[i]} · ${esc(g.n)}</b>${s===i?' <span class="tag">now</span>':''}<p style="margin:.3em 0;font-style:italic">“${esc(g.ra)}”</p><p class="muted" style="margin:.2em 0">${esc(g.fx)}</p></div>`).join('')}
+   ${s===3?`<div style="border-left:5px solid #334;padding:.35em .7em;margin:.5em 0;background:#fff"><b>Night</b> <span class="tag">now</span><p style="margin:.3em 0;font-style:italic">“${esc(n.night)}”</p><p class="muted">The evening's weather still applies.</p></div>`:''}
+   <div class="row"><button class="alt small" id="wxre">Roll the day again (2d6)</button><select id="wxset" aria-label="Set the day's weather"><option value="">or set the 2d6 result…</option>${Object.keys(D.wx2.arc).map(r=>`<option value="${r}">${r} · ${D.wx2.arc[r].map(k=>D.wx2.kinds[k.split('?')[0]].n).join(' → ')}</option>`).join('')}</select></div>
+   <p class="muted">Rolled ${n.r} on 2d6. One weather for the Planner, the Island tab and the players' phones. The time of day here also picks the background sound.</p>`;
+  el.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>{ setSeg(+b.dataset.seg,'Tonight'); renderWx() });
+  $('#wxre').onclick=()=>{ wxReroll(d); renderWx() }; $('#wxset').onchange=e=>{ if(e.target.value){ wxReroll(d,+e.target.value); renderWx() } } }
+function wxForOld(d){ const C=S.cal||{}; C.wx=C.wx||{}; if(C.wx[d]!=null) return WXT[C.wx[d]]; let h=(d*2654435761)>>>0; h=(h^(h>>>13))>>>0; const tot=WXT.reduce((a,w)=>a+w[1],0); let r=h%tot; for(const w of WXT){ if(r<w[1]) return w; r-=w[1] } return WXT[0] }
+function wxTextOld(d){ if(d===4) return ['The Squall','At sea. The scene for voyage day 4.']; if(d===28) return ['Red sky. The stars are falling','The Churning Day. Weather is the least of it.']; if(d<=0) return ['Regalport: cold rain off the harbour','No effect in town.']; if(d<=5) return ['At sea: '+wxForOld(d)[0].toLowerCase(),'Shipboard. No effect unless the day\'s scene says so.']; const w=wxForOld(d); return [w[0],w[2]] }
+function renderWxOld(){ const el=$('#wx'); if(!el) return; const d=(S.cal||{}).day??-7, w=wxText(d); el.innerHTML=`<p><span class="big">${esc(w[0])}</span></p><p>${esc(w[1])}</p>${d>=6&&d!==28?`<div class="row"><button class="alt small" id="wxre">Roll again</button><select id="wxset" aria-label="Set the weather"><option value="">or set it…</option>${WXT.map((x,i)=>`<option value="${i}">${esc(x[0])}</option>`).join('')}</select></div>`:''}<p class="muted">Rolled once for each day and kept. Players see the headline under the date on their phones.</p>`;
   const set=i=>{ S.cal.wx=S.cal.wx||{}; S.cal.wx[d]=i; logEv('Weather, Day '+d+': '+WXT[i][0]); save(); calPush(); renderWx() };
   const rr=$('#wxre'); if(rr) rr.onclick=()=>{ const tot=WXT.reduce((a,w)=>a+w[1],0); let r=Math.floor(Math.random()*tot), i=0; for(;i<WXT.length;i++){ if(r<WXT[i][1]) break; r-=WXT[i][1] } set(i) };
   const ws=$('#wxset'); if(ws) ws.onchange=e=>{ if(e.target.value!=='') set(+e.target.value) }; }
@@ -440,7 +478,7 @@ function sndWant0(){ const d=(S.cal||{}).day??-7, fight=!!(S.init&&S.init.on), t
   if(base==='dungeon') return [chain,why];
   if(d===28) return [['hell'].concat(chain),'the Churning Day'];
   if(/rain|downpour|thunder/.test(wx)){ const r=night?['rain_night','rain','rain_light']:base==='ruins'?['ruins_rain','rain','rain_light']:/downpour/.test(wx)?['rain','rain_light']:['rain','rain_light','rain_night']; return [r.concat(chain),wx+(night?', night':'')] }
-  if(/wind/.test(wx)&&base!=='beach') return [['wind'].concat(chain),wx];
+  if(/wind|squall/.test(wx)&&base!=='beach') return [['wind'].concat(chain),wx];
   return [chain,why+(night?', night':'')] }
 function sndPick(){ const [chain,why]=sndWant(); for(const k of chain){ const L=sndHave(k); if(L.length) return {k,why,L} } return {k:null,why,chain} }
 function sndFade(to,ms,then){ if(!sndA){ then&&then(); return } const from=sndA.volume, t0=Date.now(); const step=()=>{ const p=Math.min(1,(Date.now()-t0)/ms); try{ sndA.volume=Math.max(0,Math.min(1,from+(to-from)*p)) }catch(e){} if(p<1) setTimeout(step,60); else then&&then() }; step() }
@@ -468,7 +506,7 @@ function renderSnd(){ const el=$('#snd'); if(!el) return; const A=S.snd=Object.a
    <p class="muted">Situations with no file: ${Object.keys(SCN).filter(k=>k!=='none'&&k!=='sfx'&&!sndHave(k).length).map(k=>esc(SCN[k])).join(', ')||'none'}. Where a situation has no file the next closest one plays. Two or more files for one situation take turns.</p></details>`:''}`;
   $('#sndf').onchange=async e=>{ const fs=[...e.target.files]; if(fs.length) await sndAdd(fs,t=>{ const m=$('#sndm'); if(m) m.textContent=t }) };
   const fo=$('#sndfo'); if(!fo) return; fo.onchange=e=>{ A.follow=e.target.checked; save(); if(A.follow){ ambPlay(''); sndAuto() } else sndStop(); renderSnd(); renderAmb() };
-  $('#sndtod').onchange=e=>{ S.tod=e.target.value; logEv('Time of day: '+S.tod); save(); renderSnd() }; $('#sndv').oninput=e=>{ A.vol=+e.target.value; if(sndA&&sndNow) sndA.volume=A.vol; store.set(SKEY,S) };
+  $('#sndtod').onchange=e=>{ setSeg(e.target.value==='night'?3:((S.seg||0)===3?0:(S.seg||0)),'sound panel'); renderSnd() }; $('#sndv').oninput=e=>{ A.vol=+e.target.value; if(sndA&&sndNow) sndA.volume=A.vol; store.set(SKEY,S) };
   const st=$('#sndst'); if(st) st.onclick=()=>{ A.follow=false; save(); sndStop(); renderSnd() };
   el.querySelectorAll('[data-sscn]').forEach(s=>s.onchange=async()=>{ const x=SNDX[+s.dataset.sscn]; x.scene=s.value; await sndTx('meta','readwrite',st=>st.put(x,x.name)); renderSnd(); sndAuto() });
   el.querySelectorAll('[data-sply]').forEach(b=>b.onclick=()=>{ const x=SNDX[+b.dataset.sply]; A.follow=false; save(); sndPlay(x.scene,'chosen by hand',x) });
@@ -1000,10 +1038,12 @@ function vNpcs(){ S.known=S.known||{}; const groups={}; D.npcs.forEach(n=>(group
 // ---------- Players ----------
 function vPlayers(){ $('#main').innerHTML=`<div class="card"><h2>Player site</h2><p>Address: <a href="../players/">${esc(new URL('../players/',location.href).href)}</a></p>
   <p>Say a hex's unlock word aloud when the party reaches it. The word opens that hex's pictures on their device and stays open there.</p>
-  <p>Master word (opens every hex): <b>${esc(D.master_word)}</b></p></div>
+  <p>Master word (opens every hex): <b>${esc(D.master_word)}</b></p>
+  <div class="row"><button class="alt" id="mapreset">Start the players' map over</button><span id="mapresetm" class="muted" role="status"></span></div><p class="muted">Clears the explored hexes and “you are here” on every player's phone, then shows the party's current hex again.</p></div>
   <div class="card"><table><thead><tr><th>Hex</th><th>Name</th><th>Unlock word</th><th>Given out</th></tr></thead><tbody>${D.hexes.map(h=>{const n=h.id.slice(3),o=D.open_hexes.includes(n);return `<tr><td>${n}</td><td>${esc(h.name)}</td><td>${o?'<span class="muted">open from the start</span>':'<b>'+esc(D.words[n])+'</b>'}</td><td>${o?'':`<input type="checkbox" data-g="${n}" ${S.given[n]?'checked':''} aria-label="Given out" style="min-height:0;width:1.3em;height:1.3em"> ${showBtn('hex',n,'','Open for players')}`}</td></tr>`}).join('')}</tbody></table></div>`;
   $('#main').insertAdjacentHTML('beforeend',`<div class="card"><h2>Creature picture codes</h2><p class="muted">Give a code when the party sees the creature. Players type it under Sightings and get the picture with no name.</p><table><thead><tr><th>Creature</th><th>Code</th></tr></thead><tbody>${Object.entries(D.codes).map(([n,c])=>`<tr><td>${esc(n)}</td><td><b>${esc(c)}</b> ${showBtn('cre',c,n)}</td></tr>`).join('')}</tbody></table></div>`);
   $('#main').querySelectorAll('[data-g]').forEach(c=>c.onchange=()=>{S.given[c.dataset.g]=c.checked;save()});
+  { const mr=$('#mapreset'); if(mr) mr.onclick=()=>{ if(!confirm('Clear the explored hexes on every player\'s phone and start their map over?')) return; push({t:'mapreset',at:Date.now()}); S.given={}; logEv('Players\' map started over'); save(); setTimeout(()=>setLoc(S.loc,'map restarted'),1500); $('#mapresetm').textContent='Sent. Their map now shows only '+S.loc.slice(0,5)+'.' } }
 }
 // ---------- Night file ----------
 function vNight(){ $('#main').innerHTML=`<div class="card"><h2>Night file</h2><p>Saves everything this device remembers: the party, pull list, tomb tracker, and the Island, Regalport and Planner trackers.</p>
