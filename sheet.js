@@ -19,7 +19,8 @@ function stats(fields){ const N={}; for(const [k,v] of Object.entries(fields)){ 
   const level=classes.reduce((a,x)=>a+x.l,0)||num(g('level','characterlevel'))||1, ab={};
   for(const a of ['str','dex','con','int','wis','cha']){ const full={str:'strength',dex:'dexterity',con:'constitution',int:'intelligence',wis:'wisdom',cha:'charisma'}[a]; let sc=num(g(a,full,a+'score')), md=num(g(a+'mod',full+'mod',a+'modifier'));
     if(sc!=null&&sc<=5&&md!=null&&md>5){const t=sc;sc=md;md=t} if(md==null&&sc!=null) md=Math.floor((sc-10)/2); ab[a]={score:sc,mod:md}; }
-  const sk={}; for(const s of ['arcana','religion','nature','perception','insight','investigation','stealth','athletics','survival','medicine','history']) sk[s]=num(g(s));
+  const sk={}; for(const s of ['arcana','religion','nature','perception','insight','investigation','stealth','athletics','survival','medicine','history','acrobatics','deception','intimidation','performance','persuasion','sleightofhand']) sk[s]=num(g(s)); sk.animalhandling=num(g('animalhandling','animal'));
+  const sv={}; for(const [a,full] of [['str','strength'],['dex','dexterity'],['con','constitution'],['int','intelligence'],['wis','wisdom'],['cha','charisma']]) sv[a]=num(g('st'+full,full+'save',full+'savingthrow',a+'save'));
   // spells, slots, hit dice and defences as the sheet lists them
   const spells=[], slots={}; let lvl=0; const idx=k=>{const m=/(\d+)$/.exec(k);return m?+m[1]:-1}, F=Object.entries(fields);
   const heads={}; F.forEach(([k,v])=>{ if(/^spellHeader\d+$/.test(k)){ const m=/(\d)(st|nd|rd|th)\s+LEVEL/i.exec(v); heads[idx(k)]=/CANTRIP/i.test(v)?0:(m?+m[1]:null) } });
@@ -29,7 +30,7 @@ function stats(fields){ const N={}; for(const [k,v] of Object.entries(fields)){ 
   defs.split(/\n|;/).forEach(line=>{ const m=/(Resistances?|Immunities|Immunity)\s*[-:]\s*(.+)/i.exec(line); if(m) m[2].split(/,|\band\b/).forEach(w=>{ const t=w.trim().toLowerCase().split(' ')[0]; if(t) (/^Res/i.test(m[1])?res:imm).push(t) }) });
   const money={}; ['cp','sp','ep','gp','pp'].forEach(c=>{ const v=num(fields[c.toUpperCase()]); money[c]=v==null?0:v });
   const items=[]; F.filter(([k])=>/^Eq Name\d+$/.test(k)).sort((a,b)=>idx(a[0])-idx(b[0])).forEach(([k,v])=>{ const q=num(fields['Eq Qty'+idx(k)]); if(v) items.push({n:v.trim(),qty:q==null?1:q}) });
-  return {sAtk:num(g('spellatkbonus0','spellatkbonus','spellattackbonus')),sDc:num(g('spellsavedc0','spellsavedc')),weapons:weapons(fields),money,items,spells,slots,hitDie:hd?+hd[2]:null,hitDice:hd?+hd[1]:null,res,imm,name:g('charactername','charname','name'),player:g('playername','player'),classText:cl,classes,level,species:g('race','species'),background:g('background'),ab,skills:sk,
+  return {sAtk:num(g('spellatkbonus0','spellatkbonus','spellattackbonus')),sDc:num(g('spellsavedc0','spellsavedc')),weapons:weapons(fields),money,items,spells,slots,hitDie:hd?+hd[2]:null,hitDice:hd?+hd[1]:null,res,imm,name:g('charactername','charname','name'),player:g('playername','player'),classText:cl,classes,level,species:g('race','species'),background:g('background'),ab,skills:sk,saves:sv,
     ac:num(g('ac','armorclass')),init:num(g('init','initiative')),speed:g('speed'),maxhp:num(g('maxhp','hpmax','hitpointmaximum','maxhitpoints')),pb:num(g('profbonus','proficiencybonus'))||2+Math.floor((level-1)/4),
     pp:num(g('passive1','passiveperception','passivewisdomperception','passive')),shield:Object.values(fields).some(v=>/\bshield\b/i.test(v))}; }
 function weapons(fields){ const out=[], F=Object.entries(fields||{}), by={}; F.forEach(([k,v])=>{ const n=norm(k); let m;
