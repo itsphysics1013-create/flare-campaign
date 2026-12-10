@@ -94,6 +94,7 @@ async function handle(m,live){
   else if(m.t==='cal'){ LS.set('flare.pl.cal',m.d); LS.set('flare.pl.wx',m.w||''); if(m.now) LS.set('flare.pl.now',m.now); drawCal(); if(VIEW==='now') nowView(); }
   else if(m.t==='mapreset'){ const last=LS.get('flare.pl.reset',0); if(m.at&&m.at<=last) return; LS.set('flare.pl.reset',m.at||Date.now()); for(const k in HEXKEYS) delete HEXKEYS[k]; LS.set('flare.pl.hex',HEXKEYS); HERE=''; LS.set('flare.pl.here',''); LS.set('flare.pl.people',[]); if(VIEW==='people') people(); if(VIEW==='home'||VIEW==='grid') home(); }
   else if(m.t==='act'){ LS.set('flare.pl.act',m.names||[]); if(VIEW==='res') resView(); }
+  else if(m.t==='foes'){ if(live) foesPop(m); }
   else if(m.t==='pcimg'){ onPcImg(m) }
   else if(m.t==='pcmini'){ onPcMini(m) }
   else if(m.t==='res'){ const R=LS.get('flare.pl.res',{}); R[m.n]=m.s; LS.set('flare.pl.res',R); $('#resb').hidden=false; if(VIEW==='res') resView(); }
@@ -607,6 +608,19 @@ function wirePcMe(n){ const box=$('#main');
   box.querySelectorAll('[data-pcfig]').forEach(i=>{ if(i.dataset.pcfig!==n) return; i.onfocus=async()=>{ await needFigs(); const dl=$('#figdlp'); if(dl&&!dl.children.length) dl.innerHTML=FIGS.map(a=>`<option value="${esc(a[2]+' · '+a[0]+' #'+a[1])}">`).join('') };
     i.onchange=async()=>{ await needFigs(); const f=figFindP(i.value), msg=box.querySelector(`[data-pcmsg="${CSS.escape(n)}"]`); if(!f){ if(msg) msg.textContent='No figure matched. Try the set name and the number.'; return } const A=LS.get('flare.pl.pcmini',{})||{}; A[n]=f; LS.set('flare.pl.pcmini',A); try{ await sendUp({t:'pmini',id:Math.random().toString(36).slice(2,12),who:n,fig:f}); resView('Mini set: '+figLab(f)+'.') }catch(e){ resView('Could not reach the DM.') } } }) }
 
+// ---------- what the party is facing: a picture for every figure ----------
+async function foesPop(m){ const seenF=LS.get('flare.pl.foeseen',[]); if(m.id&&seenF.includes(m.id)) return; if(m.id){ seenF.push(m.id); LS.set('flare.pl.foeseen',seenF.slice(-40)) }
+  const cells=[]; const sight=LS.get('flare.pl.sight',[]);
+  for(const g of (m.g||[])){ let f='', u='', nm=g.nm||'';
+    try{ if(g.k==='cre'){ const j=await getJson('',PK,'cr/'+g.c+'.json'); f=(j.imgs||[])[0]||''; if(!sight.some(q=>q.c===g.c)){ sight.push({c:g.c,imgs:j.imgs}); LS.set('flare.pl.sight',sight) } }
+      else if(g.k==='npc'){ const j=await getJson('',PK,'np/'+g.c+'.json'); f=(j.imgs||[])[0]||''; if(!f&&j.mini) u=j.mini.img||'' }
+      else if(g.k==='img'){ u=g.u } }catch(e){}
+    const many=Math.min(g.n,8); for(let i=0;i<many;i++) cells.push(`<figure style="margin:0;width:120px;text-align:center">${f?`<img data-f="${esc(f)}" alt="${esc(nm||'A foe')}" style="width:120px;height:150px;object-fit:cover;object-position:top;border-radius:8px;background:#333">`:u?`<img src="${esc(u)}" alt="${esc(nm||'A foe')}" referrerpolicy="no-referrer" style="width:120px;height:150px;object-fit:contain;border-radius:8px;background:#fff">`:'<div style="width:120px;height:150px;border:2px dashed #999;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#ccc">?</div>'}${nm&&i===0?`<figcaption style="color:#fff;font-size:.85em">${esc(nm)}</figcaption>`:''}</figure>`);
+    if(g.n>8) cells.push(`<div style="width:120px;height:150px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.3em">+${g.n-8} more</div>`) }
+  let box=document.getElementById('foesbox'); if(box) box.remove(); box=document.createElement('div'); box.id='foesbox'; box.setAttribute('role','dialog'); box.style.cssText='position:fixed;inset:0;background:#000d;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1em;overflow:auto';
+  const tot=(m.g||[]).reduce((a,g)=>a+g.n,0);
+  box.innerHTML=`<h2 style="color:#ffd9a8;margin:.2em 0">${esc(m.title||'You see…')}</h2><p style="color:#fff;margin:.2em 0">${tot} figure${tot===1?'':'s'}</p><div style="display:flex;gap:.5em;flex-wrap:wrap;justify-content:center;max-width:60em">${cells.join('')}</div><button id="foesok" style="margin-top:.8em;width:auto">Close</button>`;
+  document.body.appendChild(box); box.querySelector('#foesok').onclick=()=>box.remove(); lazy('',PK) }
 async function handSend(n){ const H=handsOf(n); try{ await sendUp({t:'phand',id:Math.random().toString(36).slice(2,12),who:n,text:H?[H.m||'empty',H.o||'empty'].join(' · '):''}) }catch(e){} }
 
 function myTop(){ const now=LS.get('flare.pl.now',null)||{}, fx=(now.fxp||[]).slice(); if(now.n) fx.unshift(['Weather: '+now.n,now.fx||'']);
@@ -684,7 +698,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796916985'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796917328'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
