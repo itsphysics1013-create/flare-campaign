@@ -101,6 +101,8 @@ async function handle(m,live){
   else if(m.t==='city'){ cityMsg(m,live) }
   else if(m.t==='pgrp'){ grpMsg(m,live) }
   else if(m.t==='acts'){ actsMsg(m,live) }
+  else if(m.t==='restvote'){ restVoteMsg(m,live) }
+  else if(m.t==='pile'){ pileMsg(m) }
   else if(m.t==='actdone'){ actDoneMsg(m,live) }
   else if(m.t==='item'){ itemMsg(m,live) }
   else if(m.t==='pnav'){ navMsg(m,live) }
@@ -327,7 +329,7 @@ async function cityFind(shopCode){ try{ const C=await ctJson('city'); for(const 
 function cityMsg(m,live){ const c=cityGet(); let say='';
   if(m.k==='pic'){ const o=c.pics.find(x=>x.c===m.c); if(o) o.cap=m.cap||o.cap; else { c.pics.push({c:m.c,cap:m.cap||''}); say='pic' } }
   else if(m.k==='writ'){ LS.set('flare.pl.writ',m.cp==null?null:m.cp); charterBar() }
-  else if(m.k==='serve'){ if(live&&(forMe(m.who)||(m.with||[]).some(forMe))){ cityMap.asked=null; sentPop('The DM is with you now'+(m.pl?' at '+m.pl:'')+'.','OK',()=>{}) } }
+  else if(m.k==='serve'){ const me=cityWho(); if(live&&me&&(m.who===me||(m.with||[]).includes(me))){ cityMap.asked=null; if(m.c){ setTimeout(()=>{ try{ cityView(m.c) }catch(e){} },900) } else if(m.wid&&m.pid){ cityMap.inside=m.pid; cityMap(m.wid,m.pid) } toast('The DM is with you now'+(m.pl?' at '+m.pl:'')+'.') } }
   else if(m.k==='ho'){ if(!c.ho.some(x=>x.c===m.c)){ c.ho.push({c:m.c,ti:m.ti||'A paper'}); say='A new paper: '+(m.ti||'') } }
   else if(m.k==='unho'){ c.ho=c.ho.filter(x=>x.c!==m.c) }
   else if(m.k==='shop'){ const was=c.shops[m.c]; if(m.open){ c.shops[m.c]={nm:m.nm,q:m.q||{}}; if(!was) say='You can shop at '+m.nm+'.' } else delete c.shops[m.c] }
@@ -412,6 +414,7 @@ function actDoneMsg(m,live){ if(!forMe(m.who)||!cityWho()||m.who!==cityWho()) re
 function actBar(){ const A=LS.get('flare.pl.acts',null), app=document.getElementById('app'); let el=document.getElementById('actbar'); if(!A||!app||app.hidden){ if(el) el.remove(); return } if(!el){ el=document.createElement('div'); el.id='actbar'; el.style.cssText='background:#fff7e8;border-bottom:3px solid #7a1c12;padding:.35em .6em;display:flex;gap:.4em;flex-wrap:wrap;align-items:center;justify-content:center'; const hd=document.querySelector('#app header'); hd.parentNode.insertBefore(el,hd.nextSibling) }
   const me=cityWho(), mine=LS.get('flare.pl.myact',null), key=JSON.stringify([A.id,me,mine]); if(el.dataset.k===key) return; el.dataset.k=key;
   if(!me){ el.innerHTML='<b>'+esc(A.ctx||'Your move')+'.</b> <span class="muted">Pick your character on My character to choose what you do.</span>'; return }
+  if(mine&&mine.a==='rest'){ el.innerHTML=`<b>${esc(me)} is resting.</b> <button id="restend" style="min-height:38px">Rest: End</button> <span class="muted">When everyone is resting, you all vote on a short rest.</span>`; el.querySelector('#restend').onclick=async()=>{ try{ await sendUp({t:'pact',id:Math.random().toString(36).slice(2,12),who:me,a:'restend'}); LS.set('flare.pl.myact',null); actBar() }catch(e){ toast('Could not reach the DM.') } }; return }
   if(mine){ el.innerHTML=`<b>${esc(me)}: ${esc(mine.l)}.</b> <span class="muted">Waiting for the DM. You can pick again once they have dealt with it.</span>`; return }
   el.innerHTML=`<b>${esc(A.ctx||'Your move')}: what does ${esc(me)} do?</b> ${A.opts.map(([k,l])=>`<button data-act="${esc(k)}" style="min-height:38px">${esc(l)}</button>`).join('')}<span class="muted">One thing at a time.</span>`;
   el.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>actPick(b.dataset.act,b.textContent)) }
@@ -423,6 +426,13 @@ async function actPick(k,l){ if(k!=='heal') return actSend(k,l); const me=cityWh
 function itemMsg(m,live){ if(!live||!cityWho()||m.to!==cityWho()) return; const others=Object.keys(LS.get('flare.pl.res',{})||{}).filter(n=>n!==m.to); const mo=pmodal(`<h3>${esc(m.why||'You got something')}</h3><p style="font-size:1.1em"><b>${esc(m.n)}</b></p><p class="muted">It is yours; the DM has it written down. Keep it, hand it to someone, or leave it behind.</p><div style="display:flex;gap:.4em;flex-wrap:wrap;align-items:center"><button id="itkeep">Keep it</button>${others.length?`<select id="itto" aria-label="Give to">${others.map(o=>`<option>${esc(o)}</option>`).join('')}</select><button class="alt" id="itgive">Give it to them</button>`:''}<button class="alt" id="itdrop">Drop it</button></div>`); const x=mo.querySelector('#pmx'); if(x) x.hidden=true;
   const send=o=>sendUp(Object.assign({t:'pitem',id:Math.random().toString(36).slice(2,12),who:m.to,n:String(m.n).slice(0,90)},o)).catch(()=>toast('Could not reach the DM: tell them.')); mo.querySelector('#itkeep').onclick=()=>mo.remove(); const g=mo.querySelector('#itgive'); if(g) g.onclick=()=>{ send({do:'give',to:mo.querySelector('#itto').value}); mo.remove() }; mo.querySelector('#itdrop').onclick=()=>{ send({do:'drop'}); mo.remove() } }
 setInterval(()=>{ try{ actBar() }catch(e){} },3000);
+
+function restVoteMsg(m,live){ if(!live) return; const me=cityWho(); if(m.off){ const x=document.getElementById('rvote'); if(x) x.closest('#pmod')?.remove(); return } if(!me) return; const mo=pmodal(`<h3 id="rvote">Everyone is resting</h3><p style="font-size:1.1em">Do you want this to be a <b>short rest</b>?</p><p class="muted">Your vote goes to the DM, who decides.</p><div style="display:flex;gap:.5em"><button id="rvy">Yes, a short rest</button><button class="alt" id="rvn">No, keep moving</button></div>`); const x=mo.querySelector('#pmx'); if(x) x.hidden=true; const go=v=>{ sendUp({t:'pvote',id:Math.random().toString(36).slice(2,12),vid:m.id,who:me,v}).catch(()=>toast('Could not reach the DM: tell them your vote.')); mo.remove() }; mo.querySelector('#rvy').onclick=()=>go(1); mo.querySelector('#rvn').onclick=()=>go(0) }
+function pileMsg(m){ LS.set('flare.pl.pile',m.items||[]); pileBar() }
+function pileBar(){ const P=LS.get('flare.pl.pile',[])||[], app=document.getElementById('app'); let el=document.getElementById('pilebar'); if(!P.length||!app||app.hidden){ if(el) el.remove(); return } if(!el){ el=document.createElement('div'); el.id='pilebar'; el.style.cssText='background:#eef3e6;border-bottom:2px solid #6f9a5a;padding:.3em .6em'; const hd=document.querySelector('#app header'); hd.parentNode.insertBefore(el,hd.nextSibling) } const me=cityWho(), key=JSON.stringify([P,me]); if(el.dataset.k===key) return; el.dataset.k=key;
+  el.innerHTML=`<details${P.length<=4?' open':''}><summary><b>Group pile</b> (${P.length}): loot nobody has claimed yet</summary><ul style="margin:.2em 0 .2em 1.1em;padding:0">${P.map(x=>`<li style="margin:.15em 0">${esc(x.n)}${x.from?' <span class="muted">(from '+esc(x.from)+')</span>':''} ${me?`<button data-ptake="${esc(x.id)}" style="min-height:32px;padding:0 .6em">Add to my inventory</button>`:''}</li>`).join('')}</ul>${me?'':'<span class="muted">Pick your character on My character to take something.</span>'}</details>`;
+  el.querySelectorAll('[data-ptake]').forEach(b=>b.onclick=()=>{ b.disabled=true; sendUp({t:'ptake',id:Math.random().toString(36).slice(2,12),who:me,item:b.dataset.ptake}).catch(()=>{ b.disabled=false; toast('Could not reach the DM.') }) }) }
+setInterval(()=>{ try{ pileBar() }catch(e){} },3000);
 
 // ---------- my character sheet ----------
 let sendQ=Promise.resolve();
@@ -911,7 +921,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796937168'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796937903'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
@@ -941,7 +951,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#full').hidden=tr
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20261210211248', busy=function(){ try{ return !!(document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20261210212503', busy=function(){ try{ return !!(document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
