@@ -78,7 +78,10 @@ async function startWorker(){
 }
 async function openBook(keys){
   KEYS=keys; await startWorker();
-  const r=await fetch('shell.json',{cache:'no-store'}); if(!r.ok) throw new Error('Could not load the campaign data ('+r.status+').');
+  // a hard refresh (Ctrl+F5) leaves the page outside the service worker, and nothing can be unlocked: reload once the ordinary way
+  if(!navigator.serviceWorker.controller){ if(!sessionStorage.getItem('flare.swretry')){ sessionStorage.setItem('flare.swretry','1'); location.reload(); await new Promise(()=>{}) } throw new Error('The page was opened with a hard refresh. Press F5 (a normal reload) or close this tab and open the site again.') }
+  sessionStorage.removeItem('flare.swretry');
+  const r=await fetch('shell.json',{cache:'no-store'}); if(!r.ok) throw new Error('Could not load the campaign data ('+r.status+'). Press F5 (a normal reload) and try again.');
   D=await r.json(); listenUp(); if((S.alerts||[]).length) setTimeout(showAlerts,300); $('#lock').hidden=true; $('#app').hidden=false; buildNav(); syncPlanner(); show('planner');
 }
 $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textContent='Opening…';
