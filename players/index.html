@@ -53,7 +53,7 @@ details.dd-ent{border-bottom:1px solid #f0e8de;padding:.3em 0}details.dd-ent>sum
 </style><script src="../sheet.js"></script></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
-<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="nowb">Here &amp; now</button><button id="home">Map</button><button id="resb" hidden>My character</button><button id="prepb" hidden>Prepare</button><button id="cityb" hidden>Port &amp; voyage</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="nowb">Here &amp; now</button><button id="home">Map</button><button id="resb" hidden>My character</button><button id="prepb" hidden>Prepare</button><button id="cityb" hidden>Port &amp; voyage</button><button id="resrc">Resources</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
 <div id="askbox" hidden role="dialog" aria-modal="true" aria-labelledby="askt"><div><p id="askt"></p><div id="askb"></div></div></div><div id="toast" hidden role="status"></div><div id="full" hidden><img alt=""><p></p></div>
 <script>
 'use strict';
@@ -182,7 +182,7 @@ function drawCal(){ const d=LS.get('flare.pl.cal',null); let el=document.getElem
   const tail=d<=0?n(1-d)+' until we sail':d<6?'Day '+d+' at sea · '+n(6-d)+' to landfall':d<28?'Day '+d+' of 28 · the hull is due in '+n(28-d):d===28?'Day 28 · the hull is due today':'Day '+d+' · the hull was due '+n(d-28)+' ago';
   el.textContent=W[(dom-1)%7]+', '+dom+' '+M[Math.floor(r/28)]+' '+(998+Math.floor(a/336))+' YK · '+tail+((LS.get('flare.pl.wx','')&&d>=1)?' · '+LS.get('flare.pl.wx',''):''); }
 async function mapInfo(h){ const C=LS.get('flare.pl.map',{}); if(C[h]) return C[h]; try{ const m=await getJson('h/'+h+'/',HEXKEYS[h],'m.json'); C[h]={img:(m.subs.find(x=>x.imgs.length)||{imgs:[]}).imgs[0]||'',spy:m.spy.map(x=>({to:String(x.to).slice(0,2),f:x.f})).filter(x=>/^\d\d$/.test(x.to))}; LS.set('flare.pl.map',C); return C[h] }catch(e){ return {img:'',spy:[]} } }
-async function home(){ { const off=offNow(); if(off){ if(/^SEA/.test(off.id)) return cityView(); return cityMap(off.id==='RP'?undefined:undefined) } } VIEW='home'; clearUrls(); const gen=++mapGen; $('#title').textContent='The Flare'; const visited=INDEX.hexes.filter(h=>HEXKEYS[h]&&HEXPOS[h]);
+async function home(){ { const off=offNow(); if(off) return worldMap() } VIEW='home'; clearUrls(); const gen=++mapGen; $('#title').textContent='The Flare'; const visited=INDEX.hexes.filter(h=>HEXKEYS[h]&&HEXPOS[h]);
   $('#main').innerHTML='<div class="mapwrap"><svg id="map" viewBox="0 0 700 560" role="img" aria-label="Map of what the company has explored"></svg></div><p class="muted">Bright hexes are explored: tap one for its pictures. Dim hexes have only been seen from a distance. Everything else is unknown.</p><p><button class="alt" id="words">Enter a hex word</button></p>';
   $('#words').onclick=gridView;
   const info={}; for(const h of visited) info[h]=await mapInfo(h); if(gen!==mapGen||VIEW!=='home') return;
@@ -222,15 +222,26 @@ async function people(msg){ VIEW='people'; clearUrls(); $('#title').textContent=
   $('#pf').onsubmit=async e=>{e.preventDefault();const code=$('#pc').value.trim().toLowerCase().replace(/\s+/g,'-');if(!code)return;if(got.some(g=>g.c===code))return people('Already added.');
     try{const j=await getJson('',PK,'np/'+code+'.json');got.push({c:code,name:j.name,imgs:j.imgs,mini:j.mini||null});LS.set('flare.pl.people',got);people()}catch(err){$('#pm').textContent='That code did not match anyone.'}}; }
 $('#people').onclick=()=>people();
-$('#cityb').onclick=()=>cityView(); try{ cityBtn() }catch(e){}
+$('#cityb').onclick=()=>cityView(); $('#resrc').onclick=()=>resrcView(); try{ cityBtn() }catch(e){}
 // ---------- Regalport and the voyage: what the DM has released ----------
 const CTU={}; async function ctImg(code){ if(CTU[code]) return CTU[code]; const b=await getBlob('',PK,'ct/'+code+'.jpg'); return CTU[code]=URL.createObjectURL(new Blob([b],{type:'image/jpeg'})) }
 const CTJ={}; async function ctJson(code){ return CTJ[code]||(CTJ[code]=await getJson('',PK,'ct/'+code+'.json')) }
 function cityGet(){ const c=LS.get('flare.pl.city',{})||{}; c.pics=c.pics||[]; c.ho=c.ho||[]; c.shops=c.shops||{}; c.rums=c.rums||[]; c.sq=c.sq||{on:0,r:0}; c.pick=c.pick||{}; return c }
 function cityHas(c){ return c.pics.length||c.ho.length||Object.keys(c.shops).length||c.rums.length||c.sq.on }
 function offNow(){ const o=LS.get('flare.pl.off',null); if(o&&o.id) return o; if(o==='') return null; return LS.get('flare.pl.here','')?null:{id:'RP',nm:'Regalport'} }
-function cityBtn(){ const b=$('#cityb'), off=offNow(); if(b) b.hidden=!(cityHas(cityGet())||off); const hb=$('#home'); if(hb) hb.textContent=off?(/^SEA/.test(off.id)?'The voyage':'Regalport'):'Map'; ['sight','plates','mw'].forEach(id=>{ const x=document.getElementById(id); if(x) x.hidden=!!off&&!LS.get('flare.pl.here','') }) }
-function cityOff(m){ LS.set('flare.pl.off',{id:m.off,nm:m.nm||''}); cityBtn(); if(VIEW==='home'||VIEW==='cmap') home(); else if(VIEW==='now') nowView() }
+function cityBtn(){ const b=$('#cityb'), off=offNow(); if(b) b.hidden=!(cityHas(cityGet())||off); { const c0=cityGet(), n=c0.ho.length+c0.rums.length+c0.pics.length, rb=$('#resrc'); if(rb) rb.textContent='Resources'+(n?' ('+n+')':'') } ['sight','plates','mw'].forEach(id=>{ const x=document.getElementById(id); if(x) x.hidden=!!off&&!LS.get('flare.pl.here','') }) }
+function cityOff(m){ LS.set('flare.pl.off',{id:m.off,nm:m.nm||''}); cityBtn(); if(VIEW==='home') home(); else if(VIEW==='cmap') cityMap(cityMap.at[0]||undefined,cityMap.at[1]||undefined); else if(VIEW==='now') nowView() }
+function worldMap(){ VIEW='wmap'; clearUrls(); $('#title').textContent='Map'; const off=offNow()||{}, sea=/^SEA/.test(off.id||''), U='https://eberronmap.johnarcadian.com/';
+  $('#main').innerHTML=`<div style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center;margin:.3em 0"><button disabled>Eberron</button>${sea?'<button class="alt" id="wmv">The voyage</button>':'<button class="alt" id="wmc">Walk Regalport</button>'}<a href="${U}" target="_blank" rel="noopener" style="margin-left:auto">Open the map in its own tab</a></div><iframe src="${U}" title="Map of Eberron" style="width:100%;height:calc(100vh - 190px);min-height:420px;border:1px solid var(--line);border-radius:8px;background:#fff" referrerpolicy="no-referrer"></iframe><p class="muted">The world map is by John Arcadian (eberronmap.johnarcadian.com). If the frame stays blank, use “Open the map in its own tab”.</p>`;
+  const a=$('#wmc'); if(a) a.onclick=()=>cityMap(); const v=$('#wmv'); if(v) v.onclick=()=>cityView() }
+async function resrcView(openCode){ VIEW='resrc'; clearUrls(); $('#title').textContent='Resources'; const c=cityGet(); let h='<p class="muted">Everything the DM has handed you. It stays here.</p>';
+  h+='<div class="card"><h2 style="margin-top:0">Papers</h2>'+(c.ho.length?'<div style="display:flex;flex-wrap:wrap;gap:.4em">'+c.ho.map(x=>`<button class="alt" data-cho="${x.c}">${esc(x.ti)}</button>`).join('')+'</div><div id="chobox"></div>':'<p class="muted">None yet.</p>')+'</div>';
+  h+='<div class="card"><h2 style="margin-top:0">Rumours you have heard</h2>'+(c.rums.length?'<ul>'+c.rums.map(x=>'<li>'+esc(x.x)+(x.me?' <span class="muted">(only you heard this)</span>':'')+'</li>').join('')+'</ul><p class="muted">Dockside talk. Some of it is true.</p>':'<p class="muted">None yet.</p>')+'</div>';
+  h+='<div class="card"><h2 style="margin-top:0">Pictures you have been shown</h2>'+(c.pics.length?'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5em">'+c.pics.slice().reverse().map(x=>`<figure style="margin:0"><img data-ct="${x.c}" data-cap="${esc(x.cap)}" alt="${esc(x.cap)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:#ddd">${x.cap?`<figcaption style="font-size:.85em">${esc(x.cap)}</figcaption>`:''}</figure>`).join('')+'</div>':'<p class="muted">None yet.</p>')+'</div>';
+  h+='<p class="muted">People you have met are under People; creatures you have seen are under Sightings.</p>';
+  const main=$('#main'); main.innerHTML=h; main.querySelectorAll('img[data-ct]').forEach(async im=>{ try{ im.src=await ctImg(im.dataset.ct) }catch(e){} im.onclick=()=>cityShowPic(im.dataset.ct,im.dataset.cap) });
+  main.querySelectorAll('[data-cho]').forEach(b=>b.onclick=async()=>{ const box=$('#chobox'); box.innerHTML='<p class="muted">Opening…</p>'; try{ const j=await ctJson(b.dataset.cho); box.innerHTML=`<h3>${esc(j.title)}</h3><div class="chtml">${j.html}</div>` }catch(e){ box.innerHTML='<p class="msg">Could not open that paper.</p>' } });
+  if(openCode){ const b=main.querySelector('[data-cho="'+openCode+'"]'); if(b) b.click() } }
 async function cityMap(ward,place){ VIEW='cmap'; clearUrls(); let C; try{ C=await ctJson('city') }catch(e){ $('#main').innerHTML='<p class="msg">Could not open the city.</p>'; return } if(VIEW!=='cmap') return; const off=offNow()||{}, c=cityGet(); $('#title').textContent='Regalport';
   const ph=(code,h,label)=>code?`<img data-ct="${code}" alt="${esc(label)}" style="width:100%;height:${h}px;object-fit:cover;border-radius:8px;background:#ddd;display:block">`:`<div style="height:${h}px;border-radius:8px;background:linear-gradient(135deg,#e9dcc0,#d8c7a3);display:flex;align-items:center;justify-content:center;color:#7a6a4f;font-style:italic;text-align:center;padding:.4em">${esc(label)}</div>`;
   const W=C.wards.find(w=>w.id===ward), P=W&&W.places.find(x=>x.id===place); let h='';
@@ -250,12 +261,13 @@ function cityMsg(m,live){ const c=cityGet(); let say='';
   else if(m.k==='ho'){ if(!c.ho.some(x=>x.c===m.c)){ c.ho.push({c:m.c,ti:m.ti||'A paper'}); say='A new paper: '+(m.ti||'') } }
   else if(m.k==='unho'){ c.ho=c.ho.filter(x=>x.c!==m.c) }
   else if(m.k==='shop'){ const was=c.shops[m.c]; if(m.open){ c.shops[m.c]={nm:m.nm,q:m.q||{}}; if(!was) say='You can shop at '+m.nm+'.' } else delete c.shops[m.c] }
-  else if(m.k==='rum'){ if(!c.rums.some(x=>x.n===m.n)){ c.rums.push({n:m.n,x:m.x}); say='You hear a rumour.' } }
+  else if(m.k==='rum'){ if(m.to&&!forMe(m.to)) return; if(!c.rums.some(x=>x.n===m.n)){ c.rums.push({n:m.n,x:m.x,me:m.to?1:0}); say='rum' } }
   else if(m.k==='sq'){ const was=c.sq.on, wr=c.sq.r; c.sq={on:m.on?1:0,r:m.r||0}; if(m.on&&!was){ c.pick={}; say='sq' } else if(m.on&&wr!==m.r) say='sq' }
   LS.set('flare.pl.city',c); cityBtn();
-  if(live&&say==='pic'){ cityShowPic(m.c,m.cap||'') } else if(live&&say==='sq'){ toast('The squall: round '+c.sq.r+'. Choose what you do.'); cityView() } else if(live&&say){ toast(say) }
+  if(live&&say==='pic'){ cityShowPic(m.c,m.cap||'') } else if(live&&say==='sq'){ toast('The squall: round '+c.sq.r+'. Choose what you do.'); cityView() } else if(live&&say==='rum'){ NQ.push((m.to?'Only you hear this:\n\n':'You hear a rumour:\n\n')+'“'+m.x+'”'); nextNote() } else if(live&&say){ toast(say) }
   if(m.k==='shop'){ const busy=typeof INIT!=='undefined'&&INIT&&INIT.go; if(live&&say&&!busy){ cityFind(m.c).then(at=>{ if(at) cityMap(at[0],at[1]); else cityView(m.c) }); return } if(VIEW==='cmap'){ cityMap(cityMap.at[0]||undefined,cityMap.at[1]||undefined); return } if(VIEW==='city'){ cityView(cityView.sub); return } }
-  if(m.k==='ho'&&live&&say){ cityView().then(()=>{ const b=document.querySelector('[data-cho="'+m.c+'"]'); if(b) b.click() }); return }
+  if(m.k==='ho'&&live&&say){ resrcView(m.c); return }
+  if(VIEW==='resrc'){ resrcView(); return }
   if(VIEW==='city'&&!(live&&say==='sq')) cityView(cityView.sub); else sqInject() }
 async function cityShowPic(code,cap){ try{ const u=await ctImg(code), f=$('#full'); f.querySelector('img').src=u; f.querySelector('p').textContent=cap||''; f.hidden=false; f.onclick=()=>{ f.hidden=true } }catch(e){} }
 const CSK={'Athletics':'athletics','Acrobatics':'acrobatics','Persuasion':'persuasion','Deception':'deception','Medicine':'medicine','Sleight of Hand':'sleightofhand','Stealth':'stealth','Insight':'insight','Intimidation':'intimidation','Perception':'perception','Survival':'survival'};
@@ -277,15 +289,13 @@ setInterval(()=>{ if(VIEW==='res'||VIEW==='init') sqInject() },1500);
 async function cityView(sub){ VIEW='city'; cityView.sub=sub||''; clearUrls(); $('#title').textContent='Port and voyage'; const c=cityGet(); let SQ=null; if(c.sq.on){ try{ SQ=await ctJson('squall') }catch(e){} } if(VIEW!=='city') return;
   let h=sqCardHtml(SQ);
   const shops=Object.entries(c.shops); if(shops.length) h+='<div class="card"><h2 style="margin-top:0">Shops open to you</h2><div style="display:flex;flex-wrap:wrap;gap:.4em">'+shops.map(([code,s])=>`<button class="${sub===code?'':'alt'}" data-cshop="${code}">${esc(s.nm)}</button>`).join('')+'</div><div id="cshopbox"></div></div>';
-  if(c.ho.length) h+='<div class="card"><h2 style="margin-top:0">Papers you have been given</h2><div style="display:flex;flex-wrap:wrap;gap:.4em">'+c.ho.map(x=>`<button class="alt" data-cho="${x.c}">${esc(x.ti)}</button>`).join('')+'</div><div id="chobox"></div></div>';
-  if(c.rums.length) h+='<div class="card"><h2 style="margin-top:0">Rumours you have heard</h2><ul>'+c.rums.map(x=>'<li>'+esc(x.x)+'</li>').join('')+'</ul><p class="muted">Dockside talk. Some of it is true.</p></div>';
-  if(c.pics.length) h+='<div class="card"><h2 style="margin-top:0">What you have seen</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5em">'+c.pics.slice().reverse().map(x=>`<figure style="margin:0"><img data-ct="${x.c}" data-cap="${esc(x.cap)}" alt="${esc(x.cap)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:#ddd">${x.cap?`<figcaption style="font-size:.85em">${esc(x.cap)}</figcaption>`:''}</figure>`).join('')+'</div></div>';
+  if(c.ho.length||c.rums.length||c.pics.length) h+='<p><button class="alt" id="ctores">Papers, rumours and pictures are under Resources</button></p>';
   if(offNow()&&!/^SEA/.test(offNow().id)) h='<p><button id="ctomap">Walk the city: districts, shops and places</button></p>'+h;
   if(!h) h='<p class="muted">Nothing here yet. The DM will open shops, hand over papers and show pictures as you go.</p>';
   $('#main').innerHTML=h; const main=$('#main'); if(SQ) sqWire(main,SQ); else main.querySelectorAll('img[data-ct]').forEach(async im=>{ try{ im.src=await ctImg(im.dataset.ct) }catch(e){} });
   main.querySelectorAll('figure img[data-ct]').forEach(im=>im.onclick=()=>cityShowPic(im.dataset.ct,im.dataset.cap));
   main.querySelectorAll('[data-cho]').forEach(b=>b.onclick=async()=>{ const box=$('#chobox'); box.innerHTML='<p class="muted">Opening…</p>'; try{ const j=await ctJson(b.dataset.cho); box.innerHTML=`<h3>${esc(j.title)}</h3><div class="chtml">${j.html}</div>` }catch(e){ box.innerHTML='<p class="msg">Could not open that paper.</p>' } });
-  { const tm=$('#ctomap'); if(tm) tm.onclick=()=>cityMap() }
+  { const tm=$('#ctomap'); if(tm) tm.onclick=()=>cityMap(); const tr=$('#ctores'); if(tr) tr.onclick=()=>resrcView() }
   main.querySelectorAll('[data-cshop]').forEach(b=>b.onclick=()=>{ cityView.sub=b.dataset.cshop; cityShop(b.dataset.cshop) }); if(sub&&c.shops[sub]) cityShop(sub) }
 function cMoneyP(cp){ const g=Math.floor(cp/100), s=Math.floor(cp%100/10), k=cp%10; return [g?g+' gp':'',s?s+' sp':'',k?k+' cp':''].filter(Boolean).join(' ')||'0' }
 async function cityShop(code){ const box=$('#cshopbox'); if(!box) return; box.innerHTML='<p class="muted">Opening…</p>'; let j; try{ j=await ctJson(code) }catch(e){ box.innerHTML='<p class="msg">Could not open the shop.</p>'; return } const c=cityGet(), st=c.shops[code]; if(!st){ box.innerHTML=''; return } const q=st.q||{}, cart=cityShop.cart[code]=cityShop.cart[code]||{};
@@ -784,7 +794,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796925249'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796925630'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
@@ -793,7 +803,7 @@ async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here
   const pics=(root,list)=>list&&list.length?`<div class="pics">${list.map(f=>`<figure><img data-f="${esc(f)}" data-cap="" alt="picture" loading="lazy"></figure>`).join('')}</div>`:'<p class="muted">Nothing to show.</p>';
   let fx=''; if(N){ fx+=`<p><b>Weather · ${SEGN[N.seg]||''}: ${esc(N.n||'')}</b><br>${esc(N.fx||'')}</p>`; (N.fxp||[]).forEach(x=>fx+=`<p><b>${esc(x[0])}:</b> ${esc(x[1])}</p>`) } else fx='<p class="muted">The DM has not set the day yet.</p>';
   let html=box('Effects in play',fx);
-  { const off=offNow(); if(off){ let extra=''; try{ const C=await ctJson('city'), w=C.wards.find(x=>x.id===off.id); if(w) extra=`<div style="font-style:italic">${w.ra}</div>` }catch(e){} if(VIEW!=='now') return; $('#main').innerHTML=html+box('Where you are',`<p><b>${esc(off.nm||'Regalport')}</b></p>${extra}<p><button id="nowcity">${/^SEA/.test(off.id)?'Open the voyage page':'Walk the city'}</button></p>`); $('#nowcity').onclick=()=>home(); return } }
+  { const off=offNow(); if(off){ let extra=''; try{ const C=await ctJson('city'), w=C.wards.find(x=>x.id===off.id); if(w) extra=`<div style="font-style:italic">${w.ra}</div>` }catch(e){} if(VIEW!=='now') return; $('#main').innerHTML=html+box('Where you are',`<p><b>${esc(off.nm||'Regalport')}</b></p>${extra}<p><button id="nowcity">${/^SEA/.test(off.id)?'Open the voyage page':'Walk the city'}</button></p>`); $('#nowcity').onclick=()=>{ if(/^SEA/.test(off.id)) cityView(); else cityMap() }; return } }
   if(!h||!keys){ $('#main').innerHTML=html+box('Where you are','<p class="muted">The DM has not opened this place for you yet.</p>'); return }
   let m; try{ m=await getJson('h/'+h+'/',keys,'m.json') }catch(e){ $('#main').innerHTML=html; return }
   const s=m.subs.find(x=>'TS-'+x.id===sub)||m.subs[0], root='h/'+h+'/';
