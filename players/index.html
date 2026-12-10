@@ -92,7 +92,7 @@ async function handle(m,live){
   else if(m.t==='ans'&&live){ if(!document.getElementById('nok')){ $('#askbox').hidden=true; nextNote() } }
   else if(m.t==='prep'){ const P=LS.get('flare.pl.prep',{}); if(live&&forMe(m.n)&&(!P[m.n]||P[m.n].day!==m.day||(P[m.n].lock&&!m.lock))) sentPop('Time to pick your prepared spells'+(m.n?', '+m.n:'')+'.','Open Prepare spells',()=>prepView()); P[m.n]={max:m.max,list:m.list,always:m.always||[],sel:m.sel||[],lock:!!m.lock,day:m.day}; LS.set('flare.pl.prep',P); $('#prepb').hidden=false; if(VIEW==='prep') prepView(); }
   else if(m.t==='prepset'){ const P=LS.get('flare.pl.prep',{}); if(P[m.n]){ P[m.n].sel=m.sel||[]; P[m.n].lock=!!m.lock; LS.set('flare.pl.prep',P); if(VIEW==='prep'&&!prepBusy) prepView(); } }
-  else if(m.t==='cal'){ if(live&&JSON.stringify(LS.get('flare.pl.cal',null))!==JSON.stringify(m.d)) sentPop('The date or the weather has changed.','Open Here & Now',()=>nowView()); LS.set('flare.pl.cal',m.d); LS.set('flare.pl.wx',m.w||''); if(m.now) LS.set('flare.pl.now',m.now); drawCal(); if(VIEW==='now') nowView(); }
+  else if(m.t==='cal'){ if(m.b!==undefined){ LS.set('flare.pl.sky',m.b||''); skyBar() } if(live&&JSON.stringify(LS.get('flare.pl.cal',null))!==JSON.stringify(m.d)) sentPop('The date or the weather has changed.','Open Here & Now',()=>nowView()); LS.set('flare.pl.cal',m.d); LS.set('flare.pl.wx',m.w||''); if(m.now) LS.set('flare.pl.now',m.now); drawCal(); if(VIEW==='now') nowView(); }
   else if(m.t==='mapreset'){ const last=LS.get('flare.pl.reset',0); if(m.at&&m.at<=last) return; LS.set('flare.pl.reset',m.at||Date.now()); for(const k in HEXKEYS) delete HEXKEYS[k]; LS.set('flare.pl.hex',HEXKEYS); HERE=''; LS.set('flare.pl.here',''); LS.set('flare.pl.people',[]); if(VIEW==='people') people(); if(VIEW==='home'||VIEW==='grid') home(); }
   else if(m.t==='act'){ LS.set('flare.pl.act',m.names||[]); if(VIEW==='res') resView(); }
   else if(m.t==='foes'){ if(live) foesPop(m); }
@@ -222,6 +222,9 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textCon
 const HEXPOS={'01':[1,0],'02':[2,0],'03':[3,0],'04':[4,0],'05':[1.5,1],'06':[2.5,1],'07':[3.5,1],'08':[4.5,1],'09':[1,2],'10':[2,2],'11':[3,2],'12':[4,2],'13':[5,2],'14':[-0.5,3],'15':[0.5,3],'16':[1.5,3],'17':[2.5,3],'18':[3.5,3],'19':[0,4],'20':[1,4],'21':[2,4],'22':[3,4],'23':[0.5,5],'24':[1.5,5],'25':[2.5,5]};
 let HERE=LS.get('flare.pl.here',''), mapGen=0;
 // the date and the countdown, as the DM last sent it. Day 1 is 1 Eyre, the day of sailing.
+// the sky across the very top of the page: what the weather looks like right now
+async function skyBar(){ const b=LS.get('flare.pl.sky',''), app=document.getElementById('app'); let el=document.getElementById('skybar'); if(!b||!app||app.hidden){ if(el) el.remove(); return } if(!el){ el=document.createElement('div'); el.id='skybar'; el.setAttribute('aria-hidden','true'); el.style.cssText='height:clamp(54px,13vw,150px);background:#2a3442 center/cover no-repeat;transition:background-image .8s'; app.insertBefore(el,app.firstChild) } if(el.dataset.b===b) return; el.dataset.b=b; try{ el.style.backgroundImage='url("'+(await ctImg(b))+'")' }catch(e){ el.dataset.b='' } }
+setInterval(()=>{ try{ skyBar() }catch(e){} },4000);
 function drawCal(){ const d=LS.get('flare.pl.cal',null); let el=document.getElementById('calbar'); if(d==null){ if(el) el.remove(); return }
   if(!el){ el=document.createElement('div'); el.id='calbar'; el.setAttribute('role','status'); el.style.cssText='text-align:center;padding:.35em .6em;font-size:.95em;background:#efe2c8;border-bottom:1px solid #c9b79c'; const h=document.querySelector('#app header'); h.parentNode.insertBefore(el,h.nextSibling) }
   const M=['Zarantyr','Olarune','Therendor','Eyre','Dravago','Nymm','Lharvion','Barrakas','Rhaan','Sypheros','Aryth','Vult'], W=['Sul','Mol','Zol','Wir','Zor','Far','Sar'], a=3*28+(d-1), r=((a%336)+336)%336, dom=r%28+1, n=x=>x+' day'+(x===1?'':'s');
@@ -406,7 +409,7 @@ document.addEventListener('submit',async e=>{ const f=e.target; if(!f||f.id!=='g
 // ---- while in Regalport: the Charter's clock on every page ----
 function charterBar(){ let el=document.getElementById('charterbar'); const o=(()=>{ try{ return offNow() }catch(e){ return null } })(), inRp=o&&/^RP/.test(o.id||''), d=LS.get('flare.pl.cal',null), w=LS.get('flare.pl.writ',null), app=document.getElementById('app'); if(!inRp||!app||app.hidden||(typeof d!=='number'&&w==null)){ if(el) el.remove(); return }
   if(!el){ el=document.createElement('div'); el.id='charterbar'; el.setAttribute('role','status'); el.style.cssText='background:#2c3e2a;color:#fff;padding:.25em .7em;font-size:.95em;display:flex;gap:1.2em;flex-wrap:wrap;justify-content:center'; const hd=document.querySelector('#app header'); hd.parentNode.insertBefore(el,hd.nextSibling) }
-  const left=typeof d==='number'?1-d:null, t=(left!=null?`<span>⚓ The Charter ship sails ${left<=0?'<b>today</b>':'in <b>'+left+' day'+(left===1?'':'s')+'</b>'}</span>`:'')+(w!=null?`<span>📜 Charter writ: <b>${plMoney(w)}</b> left</span>`:''); if(el.dataset.t!==t){ el.dataset.t=t; el.innerHTML=t } }
+  const left=typeof d==='number'&&d<=1?1-d:null, t=(left!=null?`<span>⚓ The Charter ship sails ${left<=0?'<b>today</b>':'in <b>'+left+' day'+(left===1?'':'s')+'</b>'}</span>`:'')+(w!=null?`<span>📜 Charter writ: <b>${plMoney(w)}</b> left</span>`:''); if(el.dataset.t!==t){ el.dataset.t=t; el.innerHTML=t } }
 setInterval(charterBar,2500);
 
 // ---- after a fight or a find: pick one thing, then wait for the DM ----
@@ -927,7 +930,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796942292'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796942892'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
@@ -957,7 +960,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#full').hidden=tr
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20261210223812', busy=function(){ try{ return !!(document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20261210224811', busy=function(){ try{ return !!(document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
