@@ -49,10 +49,11 @@ details.dd-ent{border-bottom:1px solid #f0e8de;padding:.3em 0}details.dd-ent>sum
 .hd-sv{display:grid;grid-template-columns:1fr 1fr;gap:.15em .6em}.hd-sv>div{display:flex;gap:.3em;align-items:center}.hd-sv span:first-child{font-size:.75em;font-weight:700;color:#666;min-width:2.2em}.hd-sn div{font-size:.85em;margin:.1em 0}.hd-sn b{display:inline-block;min-width:1.8em;text-align:center;border:1px solid #c9b48f;border-radius:5px}
 .hd-sk{columns:2;column-gap:.8em}.hd-sk>div{display:flex;gap:.3em;align-items:baseline;break-inside:avoid;font-size:.9em;border-bottom:1px solid #f0e8de}.hd-sk small{font-size:.65em;color:#888;min-width:2em}.hd-sk span{flex:1}
 @container (max-width:520px){.hd-ab{grid-template-columns:repeat(3,1fr)}.hd-cols{grid-template-columns:1fr}}
+.chtml table{border-collapse:collapse;width:100%;margin:.4em 0}.chtml td,.chtml th{border:1px solid var(--line);padding:.3em .45em;text-align:left;vertical-align:top}.chtml blockquote{border-left:4px solid var(--line);margin:.5em 0;padding:.1em .8em}
 </style><script src="../sheet.js"></script></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
-<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="nowb">Here &amp; now</button><button id="home">Map</button><button id="resb" hidden>My character</button><button id="prepb" hidden>Prepare</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
+<div id="app" hidden><header><h1 id="title">The Flare</h1><button id="nowb">Here &amp; now</button><button id="home">Map</button><button id="resb" hidden>My character</button><button id="prepb" hidden>Prepare</button><button id="cityb" hidden>Port &amp; voyage</button><button id="spells">Rules</button><button id="mysheet">My sheet</button><button id="people">People</button><button id="sight">Sightings</button><button id="plates">Alphabets</button><button id="mw">Master word</button></header><div id="ibar" hidden role="status"></div><main id="main"></main></div>
 <div id="askbox" hidden role="dialog" aria-modal="true" aria-labelledby="askt"><div><p id="askt"></p><div id="askb"></div></div></div><div id="toast" hidden role="status"></div><div id="full" hidden><img alt=""><p></p></div>
 <script>
 'use strict';
@@ -95,6 +96,7 @@ async function handle(m,live){
   else if(m.t==='mapreset'){ const last=LS.get('flare.pl.reset',0); if(m.at&&m.at<=last) return; LS.set('flare.pl.reset',m.at||Date.now()); for(const k in HEXKEYS) delete HEXKEYS[k]; LS.set('flare.pl.hex',HEXKEYS); HERE=''; LS.set('flare.pl.here',''); LS.set('flare.pl.people',[]); if(VIEW==='people') people(); if(VIEW==='home'||VIEW==='grid') home(); }
   else if(m.t==='act'){ LS.set('flare.pl.act',m.names||[]); if(VIEW==='res') resView(); }
   else if(m.t==='foes'){ if(live) foesPop(m); }
+  else if(m.t==='city'){ cityMsg(m,live) }
   else if(m.t==='pcimg'){ onPcImg(m) }
   else if(m.t==='pcmini'){ onPcMini(m) }
   else if(m.t==='res'){ const R=LS.get('flare.pl.res',{}); R[m.n]=m.s; LS.set('flare.pl.res',R); $('#resb').hidden=false; if(VIEW==='res') resView(); }
@@ -220,6 +222,63 @@ async function people(msg){ VIEW='people'; clearUrls(); $('#title').textContent=
   $('#pf').onsubmit=async e=>{e.preventDefault();const code=$('#pc').value.trim().toLowerCase().replace(/\s+/g,'-');if(!code)return;if(got.some(g=>g.c===code))return people('Already added.');
     try{const j=await getJson('',PK,'np/'+code+'.json');got.push({c:code,name:j.name,imgs:j.imgs,mini:j.mini||null});LS.set('flare.pl.people',got);people()}catch(err){$('#pm').textContent='That code did not match anyone.'}}; }
 $('#people').onclick=()=>people();
+$('#cityb').onclick=()=>cityView(); try{ cityBtn() }catch(e){}
+// ---------- Regalport and the voyage: what the DM has released ----------
+const CTU={}; async function ctImg(code){ if(CTU[code]) return CTU[code]; const b=await getBlob('',PK,'ct/'+code+'.jpg'); return CTU[code]=URL.createObjectURL(new Blob([b],{type:'image/jpeg'})) }
+const CTJ={}; async function ctJson(code){ return CTJ[code]||(CTJ[code]=await getJson('',PK,'ct/'+code+'.json')) }
+function cityGet(){ const c=LS.get('flare.pl.city',{})||{}; c.pics=c.pics||[]; c.ho=c.ho||[]; c.shops=c.shops||{}; c.rums=c.rums||[]; c.sq=c.sq||{on:0,r:0}; c.pick=c.pick||{}; return c }
+function cityHas(c){ return c.pics.length||c.ho.length||Object.keys(c.shops).length||c.rums.length||c.sq.on }
+function cityBtn(){ const b=$('#cityb'); if(b) b.hidden=!cityHas(cityGet()) }
+function cityMsg(m,live){ const c=cityGet(); let say='';
+  if(m.k==='pic'){ const o=c.pics.find(x=>x.c===m.c); if(o) o.cap=m.cap||o.cap; else { c.pics.push({c:m.c,cap:m.cap||''}); say='pic' } }
+  else if(m.k==='ho'){ if(!c.ho.some(x=>x.c===m.c)){ c.ho.push({c:m.c,ti:m.ti||'A paper'}); say='A new paper: '+(m.ti||'') } }
+  else if(m.k==='unho'){ c.ho=c.ho.filter(x=>x.c!==m.c) }
+  else if(m.k==='shop'){ const was=c.shops[m.c]; if(m.open){ c.shops[m.c]={nm:m.nm,q:m.q||{}}; if(!was) say='You can shop at '+m.nm+'.' } else delete c.shops[m.c] }
+  else if(m.k==='rum'){ if(!c.rums.some(x=>x.n===m.n)){ c.rums.push({n:m.n,x:m.x}); say='You hear a rumour.' } }
+  else if(m.k==='sq'){ const was=c.sq.on, wr=c.sq.r; c.sq={on:m.on?1:0,r:m.r||0}; if(m.on&&!was){ c.pick={}; say='sq' } else if(m.on&&wr!==m.r) say='sq' }
+  LS.set('flare.pl.city',c); cityBtn();
+  if(live&&say==='pic'){ cityShowPic(m.c,m.cap||'') } else if(live&&say==='sq'){ toast('The squall: round '+c.sq.r+'. Choose what you do.'); cityView() } else if(live&&say){ toast(say) }
+  if(VIEW==='city'&&!(live&&say==='sq')) cityView(); else sqInject() }
+async function cityShowPic(code,cap){ try{ const u=await ctImg(code), f=$('#full'); f.querySelector('img').src=u; f.querySelector('p').textContent=cap||''; f.hidden=false; f.onclick=()=>{ f.hidden=true } }catch(e){} }
+const CSK={'Athletics':'athletics','Acrobatics':'acrobatics','Persuasion':'persuasion','Deception':'deception','Medicine':'medicine','Sleight of Hand':'sleightofhand','Stealth':'stealth','Insight':'insight','Intimidation':'intimidation','Perception':'perception','Survival':'survival'};
+function cityWho(){ const R=LS.get('flare.pl.res',{}), mine=(LS.get('flare.pl.sheet',null)||{}).st?.name||'', sel=LS.get('flare.pl.resfor',''), all=Object.keys(R); return (sel&&sel!=='*'&&all.includes(sel)&&sel)||all.find(n=>n.toLowerCase()===mine.toLowerCase())||mine||(all.length===1?all[0]:'') }
+function sqMods(check,who){ const R=LS.get('flare.pl.res',{}), d=(R[who]||{}).d20; const sg=v=>(v>=0?'+':'')+v, out=[]; Object.entries(CSK).forEach(([nm,k])=>{ if(new RegExp(nm,'i').test(check)){ const row=D20SK.find(r=>r[0]===nm), v=d?((d.sk||{})[k]??(d.ab||{})[row&&row[2]]??null):null; out.push(nm+' '+(v==null?'(see your sheet)':sg(v))) } });
+  if(/Vehicles/i.test(check)){ const pb=d&&d.pb, dx=d&&d.ab?d.ab.dex:null; out.push('Vehicles (water): Dexterity '+(dx==null?'?':sg(dx))+(pb?', plus '+pb+' if you are proficient with water vehicles':'')) }
+  if(/Attack/i.test(check)) out.push('Use an attack from your Actions tab below'); return out }
+function sqCardHtml(SQ){ const c=cityGet(); if(!c.sq.on||!SQ) return ''; const r=c.sq.r, rd=SQ.rounds.find(x=>x.r===r)||{}, who=cityWho(), pk=c.pick[r], o=pk!=null?SQ.opts[pk]:null;
+  let h=`<div class="card" id="sqcard" style="border:3px solid #7a1c12"><h2 style="margin-top:0">The squall · round ${r} of 6</h2>${rd.pic?`<img data-ct="${rd.pic}" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:8px">`:''}<p><b>Weather:</b> ${esc(rd.wx||'')}</p><details><summary>Weather rules, every round</summary><ul>${(SQ.wxall||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></details>`;
+  if(o){ const mods=sqMods(o.check,who); h+=`<div style="display:flex;gap:.7em;flex-wrap:wrap;align-items:flex-start;margin-top:.5em">${o.pic?`<img data-ct="${o.pic}" alt="" style="width:min(100%,300px);border-radius:8px">`:''}<div style="flex:1;min-width:200px"><h3 style="margin:0">${who?esc(who)+': ':''}${esc(o.n)}</h3><p>${esc(o.fx)}</p><p><b>Roll:</b> ${esc(o.check)}</p>${mods.length?'<p><b>Your numbers:</b><br>'+mods.map(esc).join('<br>')+'</p>':''}${/Board|Shoot/.test(o.n)?'<p class="muted">This is a fight: your attacks and spells are on the Actions and Spells tabs of My character.</p>':''}<p class="muted">Roll your own dice and tell the DM the total.</p><button class="alt" id="sqchange">Choose something else</button></div></div>` }
+  else h+=`<p><b>Each of you does one thing this round.</b> Pick yours:</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5em">${SQ.opts.map((x,i)=>`<button class="alt" data-sqo="${i}" style="padding:.3em;text-align:left;height:auto">${x.pic?`<img data-ct="${x.pic}" alt="" style="width:100%;height:90px;object-fit:cover;border-radius:6px;display:block">`:''}<b>${esc(x.n)}</b><br><span style="font-size:.8em;color:var(--ink)">${esc(x.check)}</span></button>`).join('')}</div>`;
+  return h+'</div>' }
+function sqWire(box,SQ){ box.querySelectorAll('img[data-ct]').forEach(async im=>{ try{ im.src=await ctImg(im.dataset.ct) }catch(e){} });
+  box.querySelectorAll('[data-sqo]').forEach(b=>b.onclick=async()=>{ const c=cityGet(), i=+b.dataset.sqo; c.pick[c.sq.r]=i; LS.set('flare.pl.city',c); try{ await sendUp({t:'psq',id:Math.random().toString(36).slice(2,12),who:cityWho()||'A player',r:c.sq.r,o:i}) }catch(e){ toast('Could not reach the DM: tell them your choice.') } if(VIEW==='city') cityView(); else sqInject(true) });
+  const ch=box.querySelector('#sqchange'); if(ch) ch.onclick=()=>{ const c=cityGet(); delete c.pick[c.sq.r]; LS.set('flare.pl.city',c); if(VIEW==='city') cityView(); else sqInject(true) } }
+async function sqInject(force){ const c=cityGet(), old=document.getElementById('sqcard'); if(!c.sq.on){ if(old&&VIEW!=='city') old.remove(); return } if(VIEW!=='res'&&VIEW!=='init') return; if(old&&!force&&old.dataset.r===String(c.sq.r)+'|'+String(c.pick[c.sq.r])) return;
+  let SQ; try{ SQ=await ctJson('squall') }catch(e){ return } if(VIEW!=='res'&&VIEW!=='init') return; const o2=document.getElementById('sqcard'); if(o2) o2.remove(); const w=document.createElement('div'); w.innerHTML=sqCardHtml(SQ); const card=w.firstElementChild; if(!card) return; card.dataset.r=String(c.sq.r)+'|'+String(c.pick[c.sq.r]); $('#main').prepend(card); sqWire(card,SQ) }
+setInterval(()=>{ if(VIEW==='res'||VIEW==='init') sqInject() },1500);
+async function cityView(sub){ VIEW='city'; clearUrls(); $('#title').textContent='Port and voyage'; const c=cityGet(); let SQ=null; if(c.sq.on){ try{ SQ=await ctJson('squall') }catch(e){} } if(VIEW!=='city') return;
+  let h=sqCardHtml(SQ);
+  const shops=Object.entries(c.shops); if(shops.length) h+='<div class="card"><h2 style="margin-top:0">Shops open to you</h2><div style="display:flex;flex-wrap:wrap;gap:.4em">'+shops.map(([code,s])=>`<button class="${sub===code?'':'alt'}" data-cshop="${code}">${esc(s.nm)}</button>`).join('')+'</div><div id="cshopbox"></div></div>';
+  if(c.ho.length) h+='<div class="card"><h2 style="margin-top:0">Papers you have been given</h2><div style="display:flex;flex-wrap:wrap;gap:.4em">'+c.ho.map(x=>`<button class="alt" data-cho="${x.c}">${esc(x.ti)}</button>`).join('')+'</div><div id="chobox"></div></div>';
+  if(c.rums.length) h+='<div class="card"><h2 style="margin-top:0">Rumours you have heard</h2><ul>'+c.rums.map(x=>'<li>'+esc(x.x)+'</li>').join('')+'</ul><p class="muted">Dockside talk. Some of it is true.</p></div>';
+  if(c.pics.length) h+='<div class="card"><h2 style="margin-top:0">What you have seen</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5em">'+c.pics.slice().reverse().map(x=>`<figure style="margin:0"><img data-ct="${x.c}" data-cap="${esc(x.cap)}" alt="${esc(x.cap)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:#ddd">${x.cap?`<figcaption style="font-size:.85em">${esc(x.cap)}</figcaption>`:''}</figure>`).join('')+'</div></div>';
+  if(!h) h='<p class="muted">Nothing here yet. The DM will open shops, hand over papers and show pictures as you go.</p>';
+  $('#main').innerHTML=h; const main=$('#main'); if(SQ) sqWire(main,SQ); else main.querySelectorAll('img[data-ct]').forEach(async im=>{ try{ im.src=await ctImg(im.dataset.ct) }catch(e){} });
+  main.querySelectorAll('figure img[data-ct]').forEach(im=>im.onclick=()=>cityShowPic(im.dataset.ct,im.dataset.cap));
+  main.querySelectorAll('[data-cho]').forEach(b=>b.onclick=async()=>{ const box=$('#chobox'); box.innerHTML='<p class="muted">Opening…</p>'; try{ const j=await ctJson(b.dataset.cho); box.innerHTML=`<h3>${esc(j.title)}</h3><div class="chtml">${j.html}</div>` }catch(e){ box.innerHTML='<p class="msg">Could not open that paper.</p>' } });
+  main.querySelectorAll('[data-cshop]').forEach(b=>b.onclick=()=>cityShop(b.dataset.cshop)); if(sub&&c.shops[sub]) cityShop(sub) }
+function cMoneyP(cp){ const g=Math.floor(cp/100), s=Math.floor(cp%100/10), k=cp%10; return [g?g+' gp':'',s?s+' sp':'',k?k+' cp':''].filter(Boolean).join(' ')||'0' }
+async function cityShop(code){ const box=$('#cshopbox'); if(!box) return; box.innerHTML='<p class="muted">Opening…</p>'; let j; try{ j=await ctJson(code) }catch(e){ box.innerHTML='<p class="msg">Could not open the shop.</p>'; return } const c=cityGet(), st=c.shops[code]; if(!st){ box.innerHTML=''; return } const q=st.q||{}, cart=cityShop.cart[code]=cityShop.cart[code]||{};
+  const rows=j.items.map((it,i)=>({it,i,lim:q[i]})).filter(x=>x.lim!==-1);
+  const draw=()=>{ let tot=0, odd=false; rows.forEach(x=>{ const n=+cart[x.i]||0; if(n){ if(x.it.cp==null) odd=true; else tot+=x.it.cp*n } });
+    box.innerHTML=`<h3>${esc(j.name)}</h3><p class="muted">${esc(j.sub)}${j.keeper?' · '+esc(j.keeper):''}</p>${j.ra?`<div class="ra" style="border-left:4px solid #6f9a5a;padding:.2em .7em;font-style:italic;background:#eef3e6;border-radius:6px">${j.ra}</div>`:''}
+    <table style="width:100%;border-collapse:collapse;margin-top:.5em"><thead><tr><th style="text-align:left">Item</th><th style="text-align:left">Price</th><th style="text-align:left">In stock</th><th>Buy</th></tr></thead><tbody>${rows.map(x=>`<tr style="border-top:1px solid var(--line)"><td>${esc(x.it.n)}</td><td style="white-space:nowrap">${esc(x.it.p)}</td><td>${x.lim==null?'plenty':x.lim===0?'<span class="msg">sold out</span>':x.lim+' left'}</td><td style="text-align:center">${x.lim===0?'':`<input type="number" min="0"${x.lim!=null?` max="${x.lim}"`:''} value="${cart[x.i]||''}" placeholder="0" data-cb="${x.i}" aria-label="How many ${esc(x.it.n)}" style="width:4.5em">`}</td></tr>`).join('')}</tbody></table>
+    <p><b>Your list: ${cMoneyP(tot)}</b>${odd?' plus items the shopkeeper prices on the day':''} at the listed price. Haggling happens at the table.</p><div style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center"><button id="cbuy"${Object.values(cart).some(v=>+v>0)?'':' disabled'}>Send this list to the DM</button><button class="alt" id="cclr">Clear</button><span class="muted" id="cbm" role="status"></span></div>`;
+    box.querySelectorAll('[data-cb]').forEach(inp=>inp.onchange=()=>{ const x=rows.find(r=>r.i===+inp.dataset.cb); let n=Math.max(0,Math.floor(+inp.value||0)); if(x.lim!=null) n=Math.min(n,x.lim); if(n) cart[x.i]=n; else delete cart[x.i]; draw() });
+    box.querySelector('#cclr').onclick=()=>{ Object.keys(cart).forEach(k=>delete cart[k]); draw() };
+    box.querySelector('#cbuy').onclick=async()=>{ const items=Object.entries(cart).filter(([i,n])=>+n>0).map(([i,n])=>[+i,+n]); try{ await sendUp({t:'pbuy',id:Math.random().toString(36).slice(2,12),who:cityWho()||'A player',c:code,items}); Object.keys(cart).forEach(k=>delete cart[k]); draw(); box.querySelector('#cbm').textContent='Sent. The DM will tell you what you pay.' }catch(e){ box.querySelector('#cbm').textContent='Could not reach the DM.' } } };
+  draw() }
+cityShop.cart={};
 // ---------- my character sheet ----------
 let sendQ=Promise.resolve();
 async function sendUp(msg){ const key=await crypto.subtle.importKey('raw',b64d(INDEX.relay.k),'AES-GCM',false,['encrypt']), iv=crypto.getRandomValues(new Uint8Array(12));
@@ -619,11 +678,13 @@ async function foesPop(m){ const seenF=LS.get('flare.pl.foeseen',[]); if(m.id&&s
   for(const g of (m.g||[])){ let f='', u='', nm=g.nm||'';
     try{ if(g.k==='cre'){ const j=await getJson('',PK,'cr/'+g.c+'.json'); f=(j.imgs||[])[0]||''; if(!sight.some(q=>q.c===g.c)){ sight.push({c:g.c,imgs:j.imgs}); LS.set('flare.pl.sight',sight) } }
       else if(g.k==='npc'){ const j=await getJson('',PK,'np/'+g.c+'.json'); f=(j.imgs||[])[0]||''; if(!f&&j.mini) u=j.mini.img||'' }
-      else if(g.k==='img'){ u=g.u } }catch(e){}
-    const many=Math.min(g.n,8); for(let i=0;i<many;i++) cells.push(`<figure style="margin:0;width:120px;text-align:center">${f?`<img data-f="${esc(f)}" alt="${esc(nm||'A foe')}" style="width:120px;height:150px;object-fit:cover;object-position:top;border-radius:8px;background:#333">`:u?`<img src="${esc(u)}" alt="${esc(nm||'A foe')}" referrerpolicy="no-referrer" style="width:120px;height:150px;object-fit:contain;border-radius:8px;background:#fff">`:'<div style="width:120px;height:150px;border:2px dashed #999;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#ccc">?</div>'}${nm&&i===0?`<figcaption style="color:#fff;font-size:.85em">${esc(nm)}</figcaption>`:''}</figure>`);
+      else if(g.k==='img'){ u=g.u }
+      else if(g.k==='pc'){ const mineN=[LS.get('flare.pl.resfor',''),(LS.get('flare.pl.sheet',null)||{}).st?.name||''].filter(x=>x&&x!=='*').map(x=>x.toLowerCase()); if(mineN.includes(String(g.nm).toLowerCase())) continue; u=(LS.get('flare.pl.pcimg',{})||{})[g.nm]||''; if(!u){ const mi=(LS.get('flare.pl.pcmini',{})||{})[g.nm]; u=mi&&mi.u&&/\.(jpg|png|jpeg|webp)/i.test(mi.u)?mi.u:'' } nm=g.nm+' (with you)' } }catch(e){}
+    if(g.al&&g.k!=='pc') nm=(nm?nm+' ':'')+'(ally)';
+    const many=Math.min(g.n,8); for(let i=0;i<many;i++) cells.push(`<figure style="margin:0;width:120px;text-align:center">${f?`<img data-f="${esc(f)}" alt="${esc(nm||'A foe')}" style="width:120px;height:150px;object-fit:cover;object-position:top;border-radius:8px;background:#333">`:u?`<img src="${esc(u)}" alt="${esc(nm||'A foe')}" referrerpolicy="no-referrer" style="width:120px;height:150px;object-fit:contain;border-radius:8px;background:#fff">`:'<div style="width:120px;height:150px;border:2px dashed #999;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#ccc">'+(g.k==='pc'?esc(String(g.nm).slice(0,1)):'?')+'</div>'}${nm&&i===0?`<figcaption style="color:#fff;font-size:.85em">${esc(nm)}</figcaption>`:''}</figure>`);
     if(g.n>8) cells.push(`<div style="width:120px;height:150px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.3em">+${g.n-8} more</div>`) }
   let box=document.getElementById('foesbox'); if(box) box.remove(); box=document.createElement('div'); box.id='foesbox'; box.setAttribute('role','dialog'); box.style.cssText='position:fixed;inset:0;background:#000d;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1em;overflow:auto';
-  const tot=(m.g||[]).reduce((a,g)=>a+g.n,0);
+  const tot=cells.length;
   box.innerHTML=`<h2 style="color:#ffd9a8;margin:.2em 0">${esc(m.title||'You see…')}</h2><p style="color:#fff;margin:.2em 0">${tot} figure${tot===1?'':'s'}</p><div style="display:flex;gap:.5em;flex-wrap:wrap;justify-content:center;max-width:60em">${cells.join('')}</div><button id="foesok" style="margin-top:.8em;width:auto">Close</button>`;
   document.body.appendChild(box); box.querySelector('#foesok').onclick=()=>box.remove(); lazy('',PK) }
 async function handSend(n){ const H=handsOf(n); try{ await sendUp({t:'phand',id:Math.random().toString(36).slice(2,12),who:n,text:H?[H.m||'empty',H.o||'empty'].join(' · '):''}) }catch(e){} }
@@ -703,7 +764,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796919001'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796920316'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
