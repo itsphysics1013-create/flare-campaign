@@ -66,8 +66,8 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textCon
 (async()=>{const k=store.get('flare.dm.keys',null)||JSON.parse(sessionStorage.getItem('flare.dm.keys')||'null');
   if(k){try{$('#msg').textContent='Opening…';await openBook(k)}catch(e){$('#msg').textContent=e.message||String(e)}}})();
 
-const TABS=[['planner','Planner'],['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['figures','Figures'],['init','Initiative'],['spells','Rules'],['sheets','Characters'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file']];
-const FRAMES={island:'app/island/index.html',regalport:'app/regalport/index.html',planner:'app/planner/index.html',figures:'app/figures/index.html'};
+const TABS=[['planner','Planner'],['tonight','Tonight'],['island','Island'],['regalport','Regalport'],['figures','Figures'],['init','Initiative'],['spells','Rules'],['sheets','Characters'],['npcs','NPCs'],['tomb','Tomb'],['players','Players'],['night','Night file'],['book','Book']];
+const FRAMES={book:'app/book/index.html',island:'app/island/index.html',regalport:'app/regalport/index.html',planner:'app/planner/index.html',figures:'app/figures/index.html'};
 function buildNav(){ $('#nav').innerHTML=TABS.map(([id,t])=>`<button data-t="${id}">${t}</button>`).join('');
   $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)}); }
 function show(id){
