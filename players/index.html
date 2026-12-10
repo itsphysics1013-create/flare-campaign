@@ -100,7 +100,7 @@ async function handle(m,live){
   else if(m.t==='pcimg'){ onPcImg(m) }
   else if(m.t==='pcmini'){ onPcMini(m) }
   else if(m.t==='res'){ const R=LS.get('flare.pl.res',{}); R[m.n]=m.s; LS.set('flare.pl.res',R); $('#resb').hidden=false; if(VIEW==='res') resView(); }
-  else if(m.t==='loc'){ if(m.off){ cityOff(m); return } LS.set('flare.pl.off',''); try{ cityBtn() }catch(e){} HERE=m.h; LS.set('flare.pl.here',HERE); if(m.s) LS.set('flare.pl.sub',m.s); if(VIEW==='now') setTimeout(nowView,300); if(VIEW==='home') home(); else if(VIEW==='grid') gridView(); }
+  else if(m.t==='loc'){ if(m.off){ cityOff(m,live); return } LS.set('flare.pl.off',''); try{ cityBtn() }catch(e){} HERE=m.h; LS.set('flare.pl.here',HERE); if(m.s) LS.set('flare.pl.sub',m.s); if(VIEW==='now') setTimeout(nowView,300); if(VIEW==='home') home(); else if(VIEW==='grid') gridView(); }
   else if(m.t==='note'&&live){ if(!forMe(m.who)) return; NQ.push(m.text); nextNote() }
   else if(m.t==='cre'){ const got=LS.get('flare.pl.sight',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'cr/'+m.c+'.json'); got.push({c:m.c,imgs:j.imgs}); LS.set('flare.pl.sight',got)}catch(e){return} } if(live) sightings('New sighting.'); }
   else if(m.t==='npc'){ const got=LS.get('flare.pl.people',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'np/'+m.c+'.json'); got.push({c:m.c,name:j.name,imgs:j.imgs,mini:j.mini||null}); LS.set('flare.pl.people',got)}catch(e){return} } if(live) people('Someone new.'); }
@@ -230,7 +230,11 @@ function cityGet(){ const c=LS.get('flare.pl.city',{})||{}; c.pics=c.pics||[]; c
 function cityHas(c){ return c.pics.length||c.ho.length||Object.keys(c.shops).length||c.rums.length||c.sq.on }
 function offNow(){ const o=LS.get('flare.pl.off',null); if(o&&o.id) return o; if(o==='') return null; return LS.get('flare.pl.here','')?null:{id:'RP',nm:'Regalport'} }
 function cityBtn(){ const b=$('#cityb'), off=offNow(); if(b){ const c1=cityGet(); b.hidden=!(Object.keys(c1.shops).length||c1.sq.on) } { const nb=$('#nowb'); if(nb) nb.textContent=(off?(/^SEA/.test(off.id)?'Voyage':'Regalport'):'Island')+': Here & Now' } { const c0=cityGet(), n=c0.ho.length+c0.rums.length+c0.pics.length, rb=$('#resrc'); if(rb) rb.textContent='Resources'+(n?' ('+n+')':'') } ['sight','mw'].forEach(id=>{ const x=document.getElementById(id); if(x) x.hidden=!!off&&!LS.get('flare.pl.here','') }) }
-function cityOff(m){ LS.set('flare.pl.off',{id:m.off,nm:m.nm||''}); cityBtn(); if(VIEW==='home') home(); else if(VIEW==='cmap') cityMap(cityMap.at[0]||undefined,cityMap.at[1]||undefined); else if(VIEW==='now') nowView() }
+// a pop-up for anything the DM sends, with one button that goes to the right place
+function sentPop(text,label,go){ const ab=$('#askbox'); if(!ab.hidden&&!document.getElementById('sentgo')){ toast(text); return } $('#askt').textContent=text; $('#askt').style.whiteSpace='pre-wrap'; $('#askb').innerHTML=`<button id="sentgo">${esc(label)}</button><button class="alt" id="sentno">Later</button>`; ab.hidden=false; $('#sentgo').onclick=()=>{ ab.hidden=true; try{ go() }catch(e){} nextNote() }; $('#sentno').onclick=()=>{ ab.hidden=true; nextNote() }; $('#sentgo').focus() }
+function cityOff(m,live){ const was=(LS.get('flare.pl.off',null)||{}).id; if(live&&was!==m.off){ const sea=/^SEA/.test(m.off); sentPop(sea?'You are at sea.':'You are now in '+String(m.nm||'Regalport').replace(/^Regalport · /,'')+'.',sea?'Open Voyage: Here & Now':'Look around',()=>nowView()) }
+  return cityOff0(m) }
+function cityOff0(m){ LS.set('flare.pl.off',{id:m.off,nm:m.nm||''}); cityBtn(); if(VIEW==='home') home(); else if(VIEW==='cmap') cityMap(cityMap.at[0]||undefined,cityMap.at[1]||undefined); else if(VIEW==='now') nowView() }
 function worldMap(){ VIEW='wmap'; clearUrls(); $('#title').textContent='Map'; const off=offNow()||{}, sea=/^SEA/.test(off.id||''), U='https://eberronmap.johnarcadian.com/';
   $('#main').innerHTML=`<div style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center;margin:.3em 0"><button disabled>Eberron</button>${sea?'<button class="alt" id="wmv">The voyage</button>':'<button class="alt" id="wmc">Walk Regalport</button>'}<a href="${U}" target="_blank" rel="noopener" style="margin-left:auto">Open the map in its own tab</a></div><iframe src="${U}" title="Map of Eberron" style="width:100%;height:calc(100vh - 190px);min-height:420px;border:1px solid var(--line);border-radius:8px;background:#fff" referrerpolicy="no-referrer"></iframe><p class="muted">The world map is by John Arcadian (eberronmap.johnarcadian.com). If the frame stays blank, use “Open the map in its own tab”.</p>`;
   const a=$('#wmc'); if(a) a.onclick=()=>cityMap(); const v=$('#wmv'); if(v) v.onclick=()=>cityView() }
@@ -262,12 +266,12 @@ function cityMsg(m,live){ const c=cityGet(); let say='';
   else if(m.k==='unho'){ c.ho=c.ho.filter(x=>x.c!==m.c) }
   else if(m.k==='shop'){ const was=c.shops[m.c]; if(m.open){ c.shops[m.c]={nm:m.nm,q:m.q||{}}; if(!was) say='You can shop at '+m.nm+'.' } else delete c.shops[m.c] }
   else if(m.k==='rum'){ if(m.to&&!forMe(m.to)) return; if(!c.rums.some(x=>x.n===m.n)){ c.rums.push({n:m.n,x:m.x,me:m.to?1:0}); say='rum' } }
-  else if(m.k==='day'){ c.day=+m.d||0; LS.set('flare.pl.city',c); if(VIEW==='now') nowView(); return }
+  else if(m.k==='day'){ const wd=c.day; c.day=+m.d||0; LS.set('flare.pl.city',c); if(VIEW==='now') nowView(); if(live&&wd!==c.day) sentPop('Day '+c.day+' of the voyage.','Open Voyage: Here & Now',()=>nowView()); return }
   else if(m.k==='sq'){ const was=c.sq.on, wr=c.sq.r; c.sq={on:m.on?1:0,r:m.r||0}; if(m.on&&!was){ c.pick={}; say='sq' } else if(m.on&&wr!==m.r) say='sq' }
   LS.set('flare.pl.city',c); cityBtn();
-  if(live&&say==='pic'){ cityShowPic(m.c,m.cap||'') } else if(live&&say==='sq'){ toast('The squall: round '+c.sq.r+'. Choose what you do.'); cityView() } else if(live&&say==='rum'){ NQ.push((m.to?'Only you hear this:\n\n':'You hear a rumour:\n\n')+'“'+m.x+'”'); nextNote() } else if(live&&say){ toast(say) }
-  if(m.k==='shop'){ const busy=typeof INIT!=='undefined'&&INIT&&INIT.go; if(live&&say&&!busy){ cityFind(m.c).then(at=>{ if(at) cityMap(at[0],at[1]); else cityView(m.c) }); return } if(VIEW==='cmap'){ cityMap(cityMap.at[0]||undefined,cityMap.at[1]||undefined); return } if(VIEW==='city'){ cityView(cityView.sub); return } }
-  if(m.k==='ho'&&live&&say){ resrcView(m.c); return }
+  if(live&&say==='pic'){ cityShowPic(m.c,m.cap||'') } else if(live&&say==='sq'){ sentPop('The squall: round '+c.sq.r+' of 6.\nEach of you does one thing this round.','Choose my action',()=>nowView()); if(VIEW==='now') nowView() } else if(live&&say==='rum'){ NQ.push((m.to?'Only you hear this:\n\n':'You hear a rumour:\n\n')+'“'+m.x+'”'); nextNote() } else if(live&&say){ toast(say) }
+  if(m.k==='shop'){ const busy=typeof INIT!=='undefined'&&INIT&&INIT.go; if(live&&say&&!busy){ sentPop(m.nm+' is open to you.\nSee what is on the shelf and how many are left.','Go to the shop',()=>cityFind(m.c).then(at=>{ if(at) cityMap(at[0],at[1]); else cityView(m.c) })) } if(VIEW==='cmap'){ cityMap(cityMap.at[0]||undefined,cityMap.at[1]||undefined); return } if(VIEW==='city'){ cityView(cityView.sub); return } }
+  if(m.k==='ho'&&live&&say){ sentPop('The DM hands you a paper:\n'+(m.ti||''),'Read it',()=>resrcView(m.c)) }
   if(VIEW==='resrc'){ resrcView(); return }
   if(VIEW==='city'&&!(live&&say==='sq')) cityView(cityView.sub); else sqInject() }
 async function cityShowPic(code,cap){ try{ const u=await ctImg(code), f=$('#full'); f.querySelector('img').src=u; f.querySelector('p').textContent=cap||''; f.hidden=false; f.onclick=()=>{ f.hidden=true } }catch(e){} }
@@ -723,9 +727,9 @@ async function foesPop(m){ const seenF=LS.get('flare.pl.foeseen',[]); if(m.id&&s
     if(g.al&&g.k!=='pc') nm=(nm?nm+' ':'')+'(ally)';
     const many=Math.min(g.n,8); for(let i=0;i<many;i++) cells.push(`<figure style="margin:0;width:120px;text-align:center">${f?`<img data-f="${esc(f)}" alt="${esc(nm||'A foe')}" style="width:120px;height:150px;object-fit:cover;object-position:top;border-radius:8px;background:#333">`:u?`<img src="${esc(u)}" alt="${esc(nm||'A foe')}" referrerpolicy="no-referrer" style="width:120px;height:150px;object-fit:contain;border-radius:8px;background:#fff">`:'<div style="width:120px;height:150px;border:2px dashed #999;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#ccc">'+(g.k==='pc'?esc(String(g.nm).slice(0,1)):'?')+'</div>'}${nm&&i===0?`<figcaption style="color:#fff;font-size:.85em">${esc(nm)}</figcaption>`:''}</figure>`);
     if(g.n>8) cells.push(`<div style="width:120px;height:150px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.3em">+${g.n-8} more</div>`) }
-  let box=document.getElementById('foesbox'); if(box) box.remove(); box=document.createElement('div'); box.id='foesbox'; box.setAttribute('role','dialog'); box.style.cssText='position:fixed;inset:0;background:#000d;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1em;overflow:auto';
+  let box=document.getElementById('foesbox'); if(box) box.remove(); box=document.createElement('div'); box.id='foesbox'; box.setAttribute('role','dialog'); box.style.cssText='position:fixed;inset:0;background:#000d;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:1em;overflow:auto';
   const tot=cells.length;
-  box.innerHTML=`<h2 style="color:#ffd9a8;margin:.2em 0">${esc(m.title||'You see…')}</h2><p style="color:#fff;margin:.2em 0">${tot} figure${tot===1?'':'s'}</p><div style="display:flex;gap:.5em;flex-wrap:wrap;justify-content:center;max-width:60em">${cells.join('')}</div><button id="foesok" style="margin-top:.8em;width:auto">Close</button>`;
+  box.innerHTML=`<h2 style="color:#ffd9a8;margin:.2em 0">${esc(m.title||'You see…')}</h2>${m.x?`<div style="max-width:44em;background:#fbf5e8;color:#2b2118;border-left:6px solid #8C2F1B;border-radius:8px;padding:.6em .9em;margin:.4em 0;font-style:italic;font-size:1.08em;line-height:1.45;white-space:pre-wrap">${esc(m.x)}</div>`:''}<p style="color:#fff;margin:.2em 0">${tot} figure${tot===1?'':'s'}</p><div style="display:flex;gap:.5em;flex-wrap:wrap;justify-content:center;max-width:60em">${cells.join('')}</div><button id="foesok" style="margin-top:.8em;width:auto">Close</button>`;
   document.body.appendChild(box); box.querySelector('#foesok').onclick=()=>box.remove(); lazy('',PK) }
 async function handSend(n){ const H=handsOf(n); try{ await sendUp({t:'phand',id:Math.random().toString(36).slice(2,12),who:n,text:H?[H.m||'empty',H.o||'empty'].join(' · '):''}) }catch(e){} }
 
@@ -804,7 +808,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796926609'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796926940'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
