@@ -100,7 +100,7 @@ async function handle(m,live){
   else if(m.t==='pcimg'){ onPcImg(m) }
   else if(m.t==='pcmini'){ onPcMini(m) }
   else if(m.t==='res'){ const R=LS.get('flare.pl.res',{}); R[m.n]=m.s; LS.set('flare.pl.res',R); $('#resb').hidden=false; if(VIEW==='res') resView(); }
-  else if(m.t==='loc'){ HERE=m.h; LS.set('flare.pl.here',HERE); if(m.s) LS.set('flare.pl.sub',m.s); if(VIEW==='now') setTimeout(nowView,300); if(VIEW==='home') home(); else if(VIEW==='grid') gridView(); }
+  else if(m.t==='loc'){ if(m.off){ cityOff(m); return } LS.set('flare.pl.off',''); try{ cityBtn() }catch(e){} HERE=m.h; LS.set('flare.pl.here',HERE); if(m.s) LS.set('flare.pl.sub',m.s); if(VIEW==='now') setTimeout(nowView,300); if(VIEW==='home') home(); else if(VIEW==='grid') gridView(); }
   else if(m.t==='note'&&live){ if(!forMe(m.who)) return; NQ.push(m.text); nextNote() }
   else if(m.t==='cre'){ const got=LS.get('flare.pl.sight',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'cr/'+m.c+'.json'); got.push({c:m.c,imgs:j.imgs}); LS.set('flare.pl.sight',got)}catch(e){return} } if(live) sightings('New sighting.'); }
   else if(m.t==='npc'){ const got=LS.get('flare.pl.people',[]); if(!got.some(g=>g.c===m.c)){ try{const j=await getJson('',PK,'np/'+m.c+'.json'); got.push({c:m.c,name:j.name,imgs:j.imgs,mini:j.mini||null}); LS.set('flare.pl.people',got)}catch(e){return} } if(live) people('Someone new.'); }
@@ -182,7 +182,7 @@ function drawCal(){ const d=LS.get('flare.pl.cal',null); let el=document.getElem
   const tail=d<=0?n(1-d)+' until we sail':d<6?'Day '+d+' at sea · '+n(6-d)+' to landfall':d<28?'Day '+d+' of 28 · the hull is due in '+n(28-d):d===28?'Day 28 · the hull is due today':'Day '+d+' · the hull was due '+n(d-28)+' ago';
   el.textContent=W[(dom-1)%7]+', '+dom+' '+M[Math.floor(r/28)]+' '+(998+Math.floor(a/336))+' YK · '+tail+((LS.get('flare.pl.wx','')&&d>=1)?' · '+LS.get('flare.pl.wx',''):''); }
 async function mapInfo(h){ const C=LS.get('flare.pl.map',{}); if(C[h]) return C[h]; try{ const m=await getJson('h/'+h+'/',HEXKEYS[h],'m.json'); C[h]={img:(m.subs.find(x=>x.imgs.length)||{imgs:[]}).imgs[0]||'',spy:m.spy.map(x=>({to:String(x.to).slice(0,2),f:x.f})).filter(x=>/^\d\d$/.test(x.to))}; LS.set('flare.pl.map',C); return C[h] }catch(e){ return {img:'',spy:[]} } }
-async function home(){ VIEW='home'; clearUrls(); const gen=++mapGen; $('#title').textContent='The Flare'; const visited=INDEX.hexes.filter(h=>HEXKEYS[h]&&HEXPOS[h]);
+async function home(){ { const off=offNow(); if(off){ if(/^SEA/.test(off.id)) return cityView(); return cityMap(off.id==='RP'?undefined:undefined) } } VIEW='home'; clearUrls(); const gen=++mapGen; $('#title').textContent='The Flare'; const visited=INDEX.hexes.filter(h=>HEXKEYS[h]&&HEXPOS[h]);
   $('#main').innerHTML='<div class="mapwrap"><svg id="map" viewBox="0 0 700 560" role="img" aria-label="Map of what the company has explored"></svg></div><p class="muted">Bright hexes are explored: tap one for its pictures. Dim hexes have only been seen from a distance. Everything else is unknown.</p><p><button class="alt" id="words">Enter a hex word</button></p>';
   $('#words').onclick=gridView;
   const info={}; for(const h of visited) info[h]=await mapInfo(h); if(gen!==mapGen||VIEW!=='home') return;
@@ -228,7 +228,23 @@ const CTU={}; async function ctImg(code){ if(CTU[code]) return CTU[code]; const 
 const CTJ={}; async function ctJson(code){ return CTJ[code]||(CTJ[code]=await getJson('',PK,'ct/'+code+'.json')) }
 function cityGet(){ const c=LS.get('flare.pl.city',{})||{}; c.pics=c.pics||[]; c.ho=c.ho||[]; c.shops=c.shops||{}; c.rums=c.rums||[]; c.sq=c.sq||{on:0,r:0}; c.pick=c.pick||{}; return c }
 function cityHas(c){ return c.pics.length||c.ho.length||Object.keys(c.shops).length||c.rums.length||c.sq.on }
-function cityBtn(){ const b=$('#cityb'); if(b) b.hidden=!cityHas(cityGet()) }
+function offNow(){ const o=LS.get('flare.pl.off',null); if(o&&o.id) return o; if(o==='') return null; return LS.get('flare.pl.here','')?null:{id:'RP',nm:'Regalport'} }
+function cityBtn(){ const b=$('#cityb'), off=offNow(); if(b) b.hidden=!(cityHas(cityGet())||off); const hb=$('#home'); if(hb) hb.textContent=off?(/^SEA/.test(off.id)?'The voyage':'Regalport'):'Map'; ['sight','plates','mw'].forEach(id=>{ const x=document.getElementById(id); if(x) x.hidden=!!off&&!LS.get('flare.pl.here','') }) }
+function cityOff(m){ LS.set('flare.pl.off',{id:m.off,nm:m.nm||''}); cityBtn(); if(VIEW==='home'||VIEW==='cmap') home(); else if(VIEW==='now') nowView() }
+async function cityMap(ward,place){ VIEW='cmap'; clearUrls(); let C; try{ C=await ctJson('city') }catch(e){ $('#main').innerHTML='<p class="msg">Could not open the city.</p>'; return } if(VIEW!=='cmap') return; const off=offNow()||{}, c=cityGet(); $('#title').textContent='Regalport';
+  const ph=(code,h,label)=>code?`<img data-ct="${code}" alt="${esc(label)}" style="width:100%;height:${h}px;object-fit:cover;border-radius:8px;background:#ddd;display:block">`:`<div style="height:${h}px;border-radius:8px;background:linear-gradient(135deg,#e9dcc0,#d8c7a3);display:flex;align-items:center;justify-content:center;color:#7a6a4f;font-style:italic;text-align:center;padding:.4em">${esc(label)}</div>`;
+  const W=C.wards.find(w=>w.id===ward), P=W&&W.places.find(x=>x.id===place); let h='';
+  const crumb=`<p class="noprint" style="margin:.3em 0"><button class="alt" data-cw="">Regalport</button>${W?` › <button class="alt" data-cw="${W.id}">${esc(W.name)}</button>`:''}${P?' › <b>'+esc(P.name)+'</b>':''}</p>`;
+  if(!W){ h=`${C.map?`<img data-ct="${C.map}" data-zoom="1" alt="Map of Regalport" style="width:100%;border-radius:8px;cursor:zoom-in">`:''}<p class="muted">${off.nm?'You are at: <b>'+esc(off.nm.replace(/^Regalport · /,''))+'</b>. ':''}Tap a district to walk into it.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.6em">${C.wards.map(w=>`<button class="alt" data-cw="${w.id}" style="padding:.35em;height:auto;text-align:left;${off.id===w.id?'border-width:3px':''}">${ph(w.pic,120,w.name)}<b style="display:block;margin-top:.3em">${esc(w.name)}${off.id===w.id?' · you are here':''}</b><span style="font-size:.82em;color:var(--ink)">${w.places.length} place${w.places.length===1?'':'s'} to go</span></button>`).join('')}</div>` }
+  else if(!P){ h=crumb+`<div class="card">${ph(W.pic,260,W.name)}<h2>${esc(W.name)}</h2><div style="font-style:italic">${W.ra}</div></div><h3>Where do you go?</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.6em">${W.places.map(x=>`<button class="alt" data-cp="${x.id}" style="padding:.35em;height:auto;text-align:left">${ph(x.pic,110,x.name)}<b style="display:block;margin-top:.3em">${esc(x.name)}</b>${x.shop&&c.shops[x.shop]?'<span class="tag" style="background:#e4f1dd">open: prices inside</span>':''}</button>`).join('')}</div>` }
+  else { const open=P.shop&&c.shops[P.shop]; h=crumb+`<div class="card">${P.pic?`<img data-ct="${P.pic}" data-zoom="1" alt="${esc(P.name)}" style="width:100%;border-radius:8px;cursor:zoom-in">`:ph('',200,P.name)}<h2>${esc(P.name)}</h2>${P.sub?`<p class="muted">${esc(P.sub)}</p>`:''}${P.shop?(open?'<div id="cshopbox"></div>':'<p class="muted">You are outside. The DM opens the counter when you walk in.</p>'):''}<div style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center;margin-top:.5em"><button id="cgo">Tell the DM we want to go here</button><span id="cgom" class="muted" role="status"></span></div></div>` }
+  const main=$('#main'); main.innerHTML=h; cityMap.at=[ward||'',place||''];
+  main.querySelectorAll('img[data-ct]').forEach(async im=>{ try{ im.src=await ctImg(im.dataset.ct) }catch(e){} if(im.dataset.zoom) im.onclick=()=>cityShowPic(im.dataset.ct,im.alt) });
+  main.querySelectorAll('[data-cw]').forEach(b=>b.onclick=()=>cityMap(b.dataset.cw||undefined)); main.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>cityMap(W.id,b.dataset.cp));
+  const go=$('#cgo'); if(go) go.onclick=async()=>{ try{ await sendUp({t:'pgo',id:Math.random().toString(36).slice(2,12),who:cityWho()||'A player',pl:P.name,w:W.name}); $('#cgom').textContent='Told the DM.' }catch(e){ $('#cgom').textContent='Could not reach the DM.' } };
+  if(P&&P.shop&&c.shops[P.shop]) cityShop(P.shop) }
+cityMap.at=['',''];
+async function cityFind(shopCode){ try{ const C=await ctJson('city'); for(const w of C.wards){ const x=w.places.find(q=>q.shop===shopCode); if(x) return [w.id,x.id] } }catch(e){} return null }
 function cityMsg(m,live){ const c=cityGet(); let say='';
   if(m.k==='pic'){ const o=c.pics.find(x=>x.c===m.c); if(o) o.cap=m.cap||o.cap; else { c.pics.push({c:m.c,cap:m.cap||''}); say='pic' } }
   else if(m.k==='ho'){ if(!c.ho.some(x=>x.c===m.c)){ c.ho.push({c:m.c,ti:m.ti||'A paper'}); say='A new paper: '+(m.ti||'') } }
@@ -238,7 +254,9 @@ function cityMsg(m,live){ const c=cityGet(); let say='';
   else if(m.k==='sq'){ const was=c.sq.on, wr=c.sq.r; c.sq={on:m.on?1:0,r:m.r||0}; if(m.on&&!was){ c.pick={}; say='sq' } else if(m.on&&wr!==m.r) say='sq' }
   LS.set('flare.pl.city',c); cityBtn();
   if(live&&say==='pic'){ cityShowPic(m.c,m.cap||'') } else if(live&&say==='sq'){ toast('The squall: round '+c.sq.r+'. Choose what you do.'); cityView() } else if(live&&say){ toast(say) }
-  if(VIEW==='city'&&!(live&&say==='sq')) cityView(); else sqInject() }
+  if(m.k==='shop'){ const busy=typeof INIT!=='undefined'&&INIT&&INIT.go; if(live&&say&&!busy){ cityFind(m.c).then(at=>{ if(at) cityMap(at[0],at[1]); else cityView(m.c) }); return } if(VIEW==='cmap'){ cityMap(cityMap.at[0]||undefined,cityMap.at[1]||undefined); return } if(VIEW==='city'){ cityView(cityView.sub); return } }
+  if(m.k==='ho'&&live&&say){ cityView().then(()=>{ const b=document.querySelector('[data-cho="'+m.c+'"]'); if(b) b.click() }); return }
+  if(VIEW==='city'&&!(live&&say==='sq')) cityView(cityView.sub); else sqInject() }
 async function cityShowPic(code,cap){ try{ const u=await ctImg(code), f=$('#full'); f.querySelector('img').src=u; f.querySelector('p').textContent=cap||''; f.hidden=false; f.onclick=()=>{ f.hidden=true } }catch(e){} }
 const CSK={'Athletics':'athletics','Acrobatics':'acrobatics','Persuasion':'persuasion','Deception':'deception','Medicine':'medicine','Sleight of Hand':'sleightofhand','Stealth':'stealth','Insight':'insight','Intimidation':'intimidation','Perception':'perception','Survival':'survival'};
 function cityWho(){ const R=LS.get('flare.pl.res',{}), mine=(LS.get('flare.pl.sheet',null)||{}).st?.name||'', sel=LS.get('flare.pl.resfor',''), all=Object.keys(R); return (sel&&sel!=='*'&&all.includes(sel)&&sel)||all.find(n=>n.toLowerCase()===mine.toLowerCase())||mine||(all.length===1?all[0]:'') }
@@ -256,17 +274,19 @@ function sqWire(box,SQ){ box.querySelectorAll('img[data-ct]').forEach(async im=>
 async function sqInject(force){ const c=cityGet(), old=document.getElementById('sqcard'); if(!c.sq.on){ if(old&&VIEW!=='city') old.remove(); return } if(VIEW!=='res'&&VIEW!=='init') return; if(old&&!force&&old.dataset.r===String(c.sq.r)+'|'+String(c.pick[c.sq.r])) return;
   let SQ; try{ SQ=await ctJson('squall') }catch(e){ return } if(VIEW!=='res'&&VIEW!=='init') return; const o2=document.getElementById('sqcard'); if(o2) o2.remove(); const w=document.createElement('div'); w.innerHTML=sqCardHtml(SQ); const card=w.firstElementChild; if(!card) return; card.dataset.r=String(c.sq.r)+'|'+String(c.pick[c.sq.r]); $('#main').prepend(card); sqWire(card,SQ) }
 setInterval(()=>{ if(VIEW==='res'||VIEW==='init') sqInject() },1500);
-async function cityView(sub){ VIEW='city'; clearUrls(); $('#title').textContent='Port and voyage'; const c=cityGet(); let SQ=null; if(c.sq.on){ try{ SQ=await ctJson('squall') }catch(e){} } if(VIEW!=='city') return;
+async function cityView(sub){ VIEW='city'; cityView.sub=sub||''; clearUrls(); $('#title').textContent='Port and voyage'; const c=cityGet(); let SQ=null; if(c.sq.on){ try{ SQ=await ctJson('squall') }catch(e){} } if(VIEW!=='city') return;
   let h=sqCardHtml(SQ);
   const shops=Object.entries(c.shops); if(shops.length) h+='<div class="card"><h2 style="margin-top:0">Shops open to you</h2><div style="display:flex;flex-wrap:wrap;gap:.4em">'+shops.map(([code,s])=>`<button class="${sub===code?'':'alt'}" data-cshop="${code}">${esc(s.nm)}</button>`).join('')+'</div><div id="cshopbox"></div></div>';
   if(c.ho.length) h+='<div class="card"><h2 style="margin-top:0">Papers you have been given</h2><div style="display:flex;flex-wrap:wrap;gap:.4em">'+c.ho.map(x=>`<button class="alt" data-cho="${x.c}">${esc(x.ti)}</button>`).join('')+'</div><div id="chobox"></div></div>';
   if(c.rums.length) h+='<div class="card"><h2 style="margin-top:0">Rumours you have heard</h2><ul>'+c.rums.map(x=>'<li>'+esc(x.x)+'</li>').join('')+'</ul><p class="muted">Dockside talk. Some of it is true.</p></div>';
   if(c.pics.length) h+='<div class="card"><h2 style="margin-top:0">What you have seen</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5em">'+c.pics.slice().reverse().map(x=>`<figure style="margin:0"><img data-ct="${x.c}" data-cap="${esc(x.cap)}" alt="${esc(x.cap)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:#ddd">${x.cap?`<figcaption style="font-size:.85em">${esc(x.cap)}</figcaption>`:''}</figure>`).join('')+'</div></div>';
+  if(offNow()&&!/^SEA/.test(offNow().id)) h='<p><button id="ctomap">Walk the city: districts, shops and places</button></p>'+h;
   if(!h) h='<p class="muted">Nothing here yet. The DM will open shops, hand over papers and show pictures as you go.</p>';
   $('#main').innerHTML=h; const main=$('#main'); if(SQ) sqWire(main,SQ); else main.querySelectorAll('img[data-ct]').forEach(async im=>{ try{ im.src=await ctImg(im.dataset.ct) }catch(e){} });
   main.querySelectorAll('figure img[data-ct]').forEach(im=>im.onclick=()=>cityShowPic(im.dataset.ct,im.dataset.cap));
   main.querySelectorAll('[data-cho]').forEach(b=>b.onclick=async()=>{ const box=$('#chobox'); box.innerHTML='<p class="muted">Opening…</p>'; try{ const j=await ctJson(b.dataset.cho); box.innerHTML=`<h3>${esc(j.title)}</h3><div class="chtml">${j.html}</div>` }catch(e){ box.innerHTML='<p class="msg">Could not open that paper.</p>' } });
-  main.querySelectorAll('[data-cshop]').forEach(b=>b.onclick=()=>cityShop(b.dataset.cshop)); if(sub&&c.shops[sub]) cityShop(sub) }
+  { const tm=$('#ctomap'); if(tm) tm.onclick=()=>cityMap() }
+  main.querySelectorAll('[data-cshop]').forEach(b=>b.onclick=()=>{ cityView.sub=b.dataset.cshop; cityShop(b.dataset.cshop) }); if(sub&&c.shops[sub]) cityShop(sub) }
 function cMoneyP(cp){ const g=Math.floor(cp/100), s=Math.floor(cp%100/10), k=cp%10; return [g?g+' gp':'',s?s+' sp':'',k?k+' cp':''].filter(Boolean).join(' ')||'0' }
 async function cityShop(code){ const box=$('#cshopbox'); if(!box) return; box.innerHTML='<p class="muted">Opening…</p>'; let j; try{ j=await ctJson(code) }catch(e){ box.innerHTML='<p class="msg">Could not open the shop.</p>'; return } const c=cityGet(), st=c.shops[code]; if(!st){ box.innerHTML=''; return } const q=st.q||{}, cart=cityShop.cart[code]=cityShop.cart[code]||{};
   const rows=j.items.map((it,i)=>({it,i,lim:q[i]})).filter(x=>x.lim!==-1);
@@ -764,7 +784,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796921621'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796924775'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
@@ -773,6 +793,7 @@ async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here
   const pics=(root,list)=>list&&list.length?`<div class="pics">${list.map(f=>`<figure><img data-f="${esc(f)}" data-cap="" alt="picture" loading="lazy"></figure>`).join('')}</div>`:'<p class="muted">Nothing to show.</p>';
   let fx=''; if(N){ fx+=`<p><b>Weather · ${SEGN[N.seg]||''}: ${esc(N.n||'')}</b><br>${esc(N.fx||'')}</p>`; (N.fxp||[]).forEach(x=>fx+=`<p><b>${esc(x[0])}:</b> ${esc(x[1])}</p>`) } else fx='<p class="muted">The DM has not set the day yet.</p>';
   let html=box('Effects in play',fx);
+  { const off=offNow(); if(off){ let extra=''; try{ const C=await ctJson('city'), w=C.wards.find(x=>x.id===off.id); if(w) extra=`<div style="font-style:italic">${w.ra}</div>` }catch(e){} if(VIEW!=='now') return; $('#main').innerHTML=html+box('Where you are',`<p><b>${esc(off.nm||'Regalport')}</b></p>${extra}<p><button id="nowcity">${/^SEA/.test(off.id)?'Open the voyage page':'Walk the city'}</button></p>`); $('#nowcity').onclick=()=>home(); return } }
   if(!h||!keys){ $('#main').innerHTML=html+box('Where you are','<p class="muted">The DM has not opened this place for you yet.</p>'); return }
   let m; try{ m=await getJson('h/'+h+'/',keys,'m.json') }catch(e){ $('#main').innerHTML=html; return }
   const s=m.subs.find(x=>'TS-'+x.id===sub)||m.subs[0], root='h/'+h+'/';

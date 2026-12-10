@@ -292,13 +292,16 @@ function cst(){ const c=S.city=S.city||{}; c.pics=c.pics||{}; c.ho=c.ho||{}; c.s
 function cpush(m){ return push(Object.assign({t:'city'},m)) }
 function cShopMsg(sh){ const st=cst().shops[sh.id]||{}; const q={}; Object.entries(st.q||{}).forEach(([i,v])=>{ if(v!==''&&v!=null) q[i]=+v }); Object.keys(st.hide||{}).forEach(i=>{ if(st.hide[i]) q[i]=-1 }); return {k:'shop',c:sh.code,nm:sh.name,open:st.open?1:0,q} }
 function cResend(){ const c=cst(); let n=0; Object.entries(c.pics).forEach(([code,cap])=>{ cpush({k:'pic',c:code,cap:cap||''}); n++ }); CITY.handouts.concat(CITY.supply?[{code:CITY.supply.code,title:'What the Charter lands on the beach'}]:[]).forEach(h=>{ if(c.ho[h.code]){ cpush({k:'ho',c:h.code,ti:h.title}); n++ } });
-  CITY.shops.forEach(sh=>{ if((c.shops[sh.id]||{}).open){ cpush(cShopMsg(sh)); n++ } }); CITY.rumours.forEach(r=>{ if(c.rums[r.n]){ cpush({k:'rum',n:r.n,x:r.c[0]}); n++ } }); if(c.sq.on) cpush({k:'sq',on:1,r:c.sq.r}); return n }
+  CITY.shops.forEach(sh=>{ if((c.shops[sh.id]||{}).open){ cpush(cShopMsg(sh)); n++ } }); CITY.rumours.forEach(r=>{ if(c.rums[r.n]){ cpush({k:'rum',n:r.n,x:r.c[0]}); n++ } }); if(c.sq.on) cpush({k:'sq',on:1,r:c.sq.r}); if(OFFMAP[S.loc]) push({t:'loc',off:S.loc,nm:OFFMAP[S.loc]}); return n }
 function onPBuy(m){ const sn=store.get('flare.city.seen',[]); if(!m.id||sn.includes(m.id)) return; sn.push(m.id); store.set('flare.city.seen',sn.slice(-300)); const c=cst(); c.orders.push({id:m.id,who:String(m.who||'Someone').slice(0,40),c:m.c,items:(m.items||[]).slice(0,60),at:Date.now()}); logEv('Order from '+(m.who||'a player')); save(); if($('#citydesk')) cDesk() }
+function onPGo(m){ const sn=store.get('flare.city.seen',[]); if(!m.id||sn.includes(m.id)) return; sn.push(m.id); store.set('flare.city.seen',sn.slice(-300)); const c=cst(); c.asks=(c.asks||[]).concat([{who:String(m.who||'Someone').slice(0,40),pl:String(m.pl||'').slice(0,80),w:String(m.w||'').slice(0,60),at:Date.now()}]).slice(-8); logEv((m.who||'A player')+' wants to go to '+(m.pl||'?')); save(); S.flash=(m.who||'A player')+' wants to go to '+(m.pl||'?')+' ('+(m.w||'')+')'; if($('#citydesk')) cDesk() }
 function onPSq(m){ const sn=store.get('flare.city.seen',[]); if(!m.id||sn.includes(m.id)) return; sn.push(m.id); store.set('flare.city.seen',sn.slice(-300)); const c=cst(), r=+m.r||c.sq.r; (c.sq.picks[r]=c.sq.picks[r]||{})[String(m.who||'Someone').slice(0,40)]=+m.o; save(); if($('#citydesk')) cDesk() }
 function cMoney(cp){ if(cp==null) return ''; const g=Math.floor(cp/100), s=Math.floor(cp%100/10), k=cp%10; return [g?g+' gp':'',s?s+' sp':'',k?k+' cp':''].filter(Boolean).join(' ')||'0' }
 function cDesk(){ const el=$('#citydesk'); if(!el||!CITY) return; const c=cst(), tab=el.dataset.tab; let h='';
   if(tab==='regalport'){ const open=CITY.shops.filter(s=>(c.shops[s.id]||{}).open), ho=CITY.handouts.filter(x=>c.ho[x.code]);
     h+=`<p><b>What the players have:</b> ${Object.keys(c.pics).length} picture(s) · ${ho.length?ho.map(x=>esc(x.id)).join(', '):'no handouts'} · ${CITY.supply&&c.ho[CITY.supply.code]?'the supply list':'no supply list'} · ${open.length?open.length+' shop(s) open: '+open.map(s=>esc(s.name)).join(', '):'no shops open'} · ${Object.keys(c.rums).length} rumour(s)</p>`;
+    if((c.asks||[]).length) h+='<p><b>The players want to go to:</b> '+c.asks.map(a=>esc(a.who)+' → <b>'+esc(a.pl)+'</b>'+(a.w?' ('+esc(a.w)+')':'')).join(' · ')+' <button class="alt small" id="casksclr">Clear</button></p>';
+    h+=`<div class="row" style="align-items:center"><b>The party is in</b><select id="cwhere" style="min-height:36px">${Object.keys(OFFMAP).filter(k=>k.startsWith('RP')).map(k=>`<option value="${k}"${S.loc===k?' selected':''}>${esc(OFFMAP[k].replace('Regalport · ',''))}</option>`).join('')}${OFFMAP[S.loc]&&S.loc.startsWith('RP')?'':'<option selected value="">(not in Regalport)</option>'}</select><span class="muted">Players see the city, not the island, while the party is here.</span></div>`;
     h+=c.orders.length?'<h3>Orders from the players</h3>'+c.orders.map(o=>{ const sh=CITY.shops.find(s=>s.code===o.c); if(!sh) return ''; let tot=0, ok=true; const lines=o.items.map(([i,q])=>{ const it=sh.items[i]; if(!it) return ''; if(it.cp==null) ok=false; else tot+=it.cp*q; return q+' × '+esc(it.n)+' ('+esc(it.p)+')' }).filter(Boolean);
       return `<div class="card" style="margin:.3em 0"><b>${esc(o.who)}</b> at <b>${esc(sh.name)}</b>: ${lines.join('; ')} · <b>${cMoney(tot)}${ok?'':' plus items priced by you'}</b> at list price<div class="row" style="margin-top:.3em"><button class="small" data-osold="${esc(o.id)}">Sold</button><label class="muted">discount % <input data-odisc="${esc(o.id)}" type="number" min="-50" max="90" value="0" style="width:5em;min-height:34px"></label><button class="alt small" data-ono="${esc(o.id)}">Not today</button></div></div>` }).join(''):'<p class="muted">No orders waiting. Players can send one from any shop you open.</p>' }
   else { const q=c.sq, R=CITY.squall.rounds, cur=R.find(x=>x.r===q.r);
@@ -310,6 +313,7 @@ function cDesk(){ const el=$('#citydesk'); if(!el||!CITY) return; const c=cst(),
     if(Object.keys(q.picks).length&&!q.on) h+='<details><summary>What everyone did, round by round</summary>'+Object.entries(q.picks).map(([r,P])=>`<p><b>Round ${r}:</b> ${Object.entries(P).map(([n,o])=>esc(n)+' '+esc((CITY.squall.opts[o]||{}).n||'?')).join(' · ')}</p>`).join('')+'<button class="alt small" data-sq="clear">Clear this record</button></details>' }
   h+=`<div class="row noprint" style="margin-top:.5em"><button class="alt small" id="cresend">Send everything released again (for a player who joined late)</button><span class="muted" id="cmsg" role="status"></span></div>`;
   el.innerHTML=h;
+  { const ac=$('#casksclr'); if(ac) ac.onclick=()=>{ c.asks=[]; save(); cDesk() }; const cw=$('#cwhere'); if(cw) cw.onchange=()=>{ if(cw.value){ setLoc(cw.value,'Regalport desk'); cDesk() } } }
   $('#cresend').onclick=()=>{ const n=cResend(); $('#cmsg').textContent='Sent '+n+' item(s) again.' };
   el.querySelectorAll('[data-cday]').forEach(b=>b.onclick=()=>{ c.day=+b.dataset.cday; save(); cDesk() });
   el.querySelectorAll('[data-sq]').forEach(b=>b.onclick=()=>{ const a=b.dataset.sq, q=c.sq; if(a==='start'){ q.on=true; q.r=1; q.picks={} } else if(a==='next'){ if(q.r>=6){ q.on=false } else q.r++ } else if(a==='back'){ q.r=Math.max(1,q.r-1) } else if(a==='end'){ q.on=false } else if(a==='clear'){ q.picks={} }
@@ -437,7 +441,7 @@ function parseForce(text){ let t=' '+text.toLowerCase().replace(/[~≈]\s*[\d,]+
 // The Planner is the front door. Moving the party anywhere (Planner, Tonight, Island, Sites) calls setLoc,
 // which tells the players' phones, opens the hex for them if they have not had it, and moves the other tabs.
 const PKEY='eberron-encounter-planner-v1', ABS0=998*336+83;
-function setLoc(loc,why,from){ if(OFFMAP[loc]){ if(loc!==S.loc){ S.loc=loc; S.last=null; logEv('Party location set to '+OFFMAP[loc]+(why?' ('+why+')':'')) } save(); return } if(!/^TS-\d\d-\d\d$/.test(loc||'')) return; const h=loc.slice(3,5);
+function setLoc(loc,why,from){ if(OFFMAP[loc]){ if(loc!==S.loc){ S.loc=loc; S.last=null; logEv('Party location set to '+OFFMAP[loc]+(why?' ('+why+')':'')) } push({t:'loc',off:loc,nm:OFFMAP[loc]}); save(); return } if(!/^TS-\d\d-\d\d$/.test(loc||'')) return; const h=loc.slice(3,5);
   if(loc!==S.loc){ S.loc=loc; S.last=null; logEv('Party location set to '+loc+(why?' ('+why+')':'')) }
   if(!S.given[h]&&D.words&&D.words[h]){ push({t:'hex',h,w:D.words[h]}); S.given[h]=true; logEv('Opened hex '+h+' for players (the party arrived)') }
   push({t:'loc',h,s:loc}); save(); syncIsland(from); syncPlanner(from); }
@@ -1344,6 +1348,7 @@ async function onUp(b64s){ let m; try{ const buf=b64d(b64s), key=await crypto.su
   if(m.t==='pimg'){ onPImg(m); return }
   if(m.t==='pmini'){ onPMini(m); return }
   if(m.t==='pbuy'){ onPBuy(m); return }
+  if(m.t==='pgo'){ onPGo(m); return }
   if(m.t==='psq'){ onPSq(m); return }
   if(m.t==='pdmg'){ onPDmg(m); return }
   if(m.t==='prx'){ onPRx(m); return }
