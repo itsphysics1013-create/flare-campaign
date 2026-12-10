@@ -698,7 +698,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796917328'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796917817'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
