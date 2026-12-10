@@ -92,7 +92,7 @@ async function handle(m,live){
   else if(m.t==='ans'&&live){ if(!document.getElementById('nok')){ $('#askbox').hidden=true; nextNote() } }
   else if(m.t==='prep'){ const P=LS.get('flare.pl.prep',{}); if(live&&forMe(m.n)&&(!P[m.n]||P[m.n].day!==m.day||(P[m.n].lock&&!m.lock))) sentPop('Time to pick your prepared spells'+(m.n?', '+m.n:'')+'.','Open Prepare spells',()=>prepView()); P[m.n]={max:m.max,list:m.list,always:m.always||[],sel:m.sel||[],lock:!!m.lock,day:m.day}; LS.set('flare.pl.prep',P); $('#prepb').hidden=false; if(VIEW==='prep') prepView(); }
   else if(m.t==='prepset'){ const P=LS.get('flare.pl.prep',{}); if(P[m.n]){ P[m.n].sel=m.sel||[]; P[m.n].lock=!!m.lock; LS.set('flare.pl.prep',P); if(VIEW==='prep'&&!prepBusy) prepView(); } }
-  else if(m.t==='cal'){ if(m.b!==undefined){ LS.set('flare.pl.sky',m.b||''); skyBar() } if(live&&JSON.stringify(LS.get('flare.pl.cal',null))!==JSON.stringify(m.d)) sentPop('The date or the weather has changed.','Open Here & Now',()=>nowView()); LS.set('flare.pl.cal',m.d); LS.set('flare.pl.wx',m.w||''); if(m.now) LS.set('flare.pl.now',m.now); drawCal(); if(VIEW==='now') nowView(); }
+  else if(m.t==='cal'){ if(m.b!==undefined){ LS.set('flare.pl.sky',m.b||''); skyBar() }  LS.set('flare.pl.cal',m.d); LS.set('flare.pl.wx',m.w||''); if(m.now) LS.set('flare.pl.now',m.now); drawCal(); if(VIEW==='now') nowView(); }
   else if(m.t==='mapreset'){ const last=LS.get('flare.pl.reset',0); if(m.at&&m.at<=last) return; LS.set('flare.pl.reset',m.at||Date.now()); for(const k in HEXKEYS) delete HEXKEYS[k]; LS.set('flare.pl.hex',HEXKEYS); HERE=''; LS.set('flare.pl.here',''); LS.set('flare.pl.people',[]); if(VIEW==='people') people(); if(VIEW==='home'||VIEW==='grid') home(); }
   else if(m.t==='act'){ LS.set('flare.pl.act',m.names||[]); if(VIEW==='res') resView(); }
   else if(m.t==='foes'){ if(live) foesPop(m); }
@@ -102,6 +102,7 @@ async function handle(m,live){
   else if(m.t==='pgrp'){ grpMsg(m,live) }
   else if(m.t==='acts'){ actsMsg(m,live) }
   else if(m.t==='restvote'){ restVoteMsg(m,live) }
+  else if(m.t==='dayvote'){ dayVoteMsg(m,live) }
   else if(m.t==='hdask'){ hdAskMsg(m,live) }
   else if(m.t==='pile'){ pileMsg(m) }
   else if(m.t==='actdone'){ actDoneMsg(m,live) }
@@ -454,6 +455,10 @@ function picFilterWire(box,key,redraw){ box.querySelectorAll('[data-picf^="'+key
 function hdAskMsg(m,live){ if(!live) return; if(m.off){ const x=document.getElementById('hdask'); if(x) x.closest('#pmod')?.remove(); return } const me=cityWho(); if(!me) return; const s=(LS.get('flare.pl.res',{})||{})[me]||{}, con=+(((s.d20||{}).ab||{}).con)||0;
   const mo=pmodal(`<h3 id="hdask">Short rest</h3><p>One hour. Your short-rest abilities are back.</p><p><b>Spend Hit Dice to heal?</b> Roll them at the table, then type what the dice show. Your Constitution modifier (${con>=0?'+':''}${con}) is added for each die for you.</p><p><label>Hit Dice spent <input id="hdn" type="number" min="0" max="20" value="0" style="width:5em"></label> <label>Total on the dice <input id="hdt" type="number" min="0" style="width:6em"></label></p><div style="display:flex;gap:.5em"><button id="hdgo">Send to the DM</button><button class="alt" id="hdno">I spend none</button></div><p id="hdm" class="msg" role="alert"></p>`); const x=mo.querySelector('#pmx'); if(x) x.hidden=true;
   const send=(n,tot)=>{ sendUp({t:'phd',id:Math.random().toString(36).slice(2,12),vid:m.id,who:me,n,tot}).catch(()=>toast('Could not reach the DM: tell them your Hit Dice.')); mo.remove() }; mo.querySelector('#hdno').onclick=()=>send(0,0); mo.querySelector('#hdgo').onclick=()=>{ const n=+mo.querySelector('#hdn').value||0, t=mo.querySelector('#hdt').value; if(n>0&&t===''){ mo.querySelector('#hdm').textContent='Type the total the dice show.'; return } send(n,+t||0) } }
+
+function dayVoteMsg(m,live){ if(!live) return; if(m.off){ const x=document.getElementById('dvote'); if(x) x.closest('#pmod')?.remove(); return } const me=cityWho();
+  const mo=pmodal(`<h3 id="dvote">${esc(m.title)}</h3><p><b>${esc(m.wx||'')}</b>${m.ra?`<br><i>${esc(m.ra)}</i>`:''}</p>${me?`<p style="font-size:1.05em">What does <b>${esc(me)}</b> want to do?</p><div style="display:flex;gap:.4em;flex-wrap:wrap">${(m.opts||[]).map((o,i)=>`<button data-dv="${i}">${esc(o)}</button>`).join('')}</div><p class="muted">Your vote goes to the DM, who decides.</p>`:'<p class="muted">Pick your character on My character to vote.</p>'}`);
+  mo.querySelectorAll('[data-dv]').forEach(b=>b.onclick=()=>{ sendUp({t:'pdayvote',id:Math.random().toString(36).slice(2,12),vid:m.id,who:me,o:m.opts[+b.dataset.dv]}).catch(()=>toast('Could not reach the DM: tell them your choice.')); mo.remove(); toast('Told the DM: '+m.opts[+b.dataset.dv]) }) }
 
 // ---------- my character sheet ----------
 let sendQ=Promise.resolve();
@@ -942,14 +947,14 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1796944094'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1796946255'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
   const SEGN=['Morning','Noon','Evening','Night'], N=LS.get('flare.pl.now',null), h=HERE, sub=LS.get('flare.pl.sub',''), keys=h?HEXKEYS[h]:null;
   const box=(t,b)=>`<div class="box" style="max-width:40em;margin:.8em auto"><h2>${t}</h2>${b}</div>`, ra=(k,t)=>t?`<div style="border-left:4px solid var(--red);padding:.4em .8em;margin:.5em 0;background:var(--card)"><div class="muted" style="font-size:.8em;letter-spacing:.06em;text-transform:uppercase">${k}</div><div style="font-style:italic">${esc(t)}</div></div>`:'';
   const pics=(root,list)=>list&&list.length?`<div class="pics">${list.map(f=>`<figure><img data-f="${esc(f)}" data-cap="" alt="picture" loading="lazy"></figure>`).join('')}</div>`:'<p class="muted">Nothing to show.</p>';
-  let fx=''; if(N){ const sky=LS.get('flare.pl.sky',''), offw=(()=>{ try{ return !!offNow() }catch(e){ return false } })(); if(offw&&sky) fx+=`<img data-ct="${esc(sky)}" alt="" style="width:100%;aspect-ratio:5/2;object-fit:cover;border-radius:8px;display:block;margin-bottom:.4em">`; fx+=`<p><b>Weather${offw?'':' · '+(SEGN[N.seg]||'')}: ${esc(N.n||'')}</b>${offw&&N.ra?`<br><i>${esc(N.ra)}</i>`:''}<br>${esc(N.fx||'')}</p>`; (N.fxp||[]).forEach(x=>fx+=`<p><b>${esc(x[0])}:</b> ${esc(x[1])}</p>`) } else fx='<p class="muted">The DM has not set the day yet.</p>';
+  let fx=''; if(N){ const sky=LS.get('flare.pl.sky',''), offw=(()=>{ try{ return !!offNow() }catch(e){ return false } })(); if(offw&&sky) fx+=`<img data-ct="${esc(sky)}" alt="" style="width:100%;aspect-ratio:5/2;object-fit:cover;border-radius:8px;display:block;margin-bottom:.4em">`; fx+=`<p><b>Weather${offw||N.phn?'':' · '+(SEGN[N.seg]||'')}: ${esc(N.n||'')}</b>${offw&&N.ra?`<br><i>${esc(N.ra)}</i>`:''}<br>${esc(N.fx||'')}</p>`; (N.fxp||[]).forEach(x=>fx+=`<p><b>${esc(x[0])}:</b> ${esc(x[1])}</p>`) } else fx='<p class="muted">The DM has not set the day yet.</p>';
   let html=box('Effects in play',fx);
   { const off=offNow(); if(off){ $('#title').textContent=(/^SEA/.test(off.id)?'Voyage':'Regalport')+': Here & Now'; await nowOff(off,html,box); return } $('#title').textContent='Island: Here & Now' }
   if(!h||!keys){ $('#main').innerHTML=html+box('Where you are','<p class="muted">The DM has not opened this place for you yet.</p>'); return }
@@ -972,7 +977,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#full').hidden=tr
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20261210230814', busy=function(){ try{ return !!(document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20261210234415', busy=function(){ try{ return !!(document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
