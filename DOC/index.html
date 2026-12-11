@@ -640,6 +640,11 @@ function onPHSave(m){ const sn=store.get('flare.city.seen',[]); if(!m.id||sn.inc
 let PNEEDAT=0; function onPNeed(){ if(Date.now()-PNEEDAT<30000) return; PNEEDAT=Date.now(); try{ resSync(true) }catch(e){} }
 setTimeout(()=>{ try{ if(typeof D!=='undefined'&&D) resSync(true) }catch(e){} },9000); setInterval(()=>{ try{ if(typeof D!=='undefined'&&D&&!document.hidden) resSync(true) }catch(e){} },20*60*1000);
 
+// ---- a player asks the DM for something on their page (a handout at this place): a card with a link straight to it ----
+function onPAsk(m){ const sn=store.get('flare.city.seen',[]); if(!m.id||sn.includes(m.id)) return; sn.push(m.id); store.set('flare.city.seen',sn.slice(-300)); const sub=String(m.sub||'').slice(0,12), who=String(m.who||'A player').slice(0,40); let what=''; try{ const s=(typeof subData==='function')?subData(sub):null; what=(s&&s.ho)||'' }catch(e){} if(!what){ try{ what=((D.sub||{})[sub]||{}).ho||'' }catch(e){} }
+  logEv(who+' asks for the handout at '+sub+(what?': '+String(what).slice(0,140):'')); let box=document.getElementById('dmpops'); dmPop(who+' asks for the handout at '+sub+(typeof subName==='function'?' ('+subName(sub)+')':'')+(what?': '+String(what).slice(0,200):'.'),'island',true);
+  try{ const c=document.getElementById('dmpops').lastChild, g=c.querySelector('[data-go]'); if(g){ g.textContent='Go to '+sub+' on the Island tab'; g.onclick=()=>{ c.remove(); try{ if(/^TS-\d\d-\d\d$/.test(sub)&&S.loc!==sub) setLoc(sub,'handout asked for') }catch(e){} show('island') } } }catch(e){} }
+
 // ---------- Encounter packets: keyed sites, the under-road, hooks and creature cards ----------
 function partyLevel(){ const ps=present(); return ps.length?Math.round(ps.reduce((a,p)=>a+(+p.lvl||1),0)/ps.length):1 }
 function sitesAt(loc){ const hex=loc.slice(0,5); return (D.sites||[]).filter(x=>x.at&&(x.at===loc||x.at===hex)).concat((D.sites||[]).filter(x=>x.at&&x.at.length>5&&x.at!==loc&&x.at.slice(0,5)===hex)) }
@@ -1687,6 +1692,7 @@ async function onUp(b64s){ let m; try{ const buf=b64d(b64s), key=await crypto.su
   if(m.t==='pgrp'){ onPGrp(m); return }
   if(m.t==='pact'){ onPAct(m); return }
   if(m.t==='pvote'){ onPVote(m); return }
+  if(m.t==='pask'){ window.INC={tab:'island',keep:true,done:1}; try{ onPAsk(m) } finally{ window.INC=null } return }
   if(m.t==='peat'){ onPEat(m); return }
   if(m.t==='phsave'){ onPHSave(m); return }
   if(m.t==='pneed'){ onPNeed(); return }
@@ -1836,7 +1842,7 @@ function vNight(){ $('#main').innerHTML=`<div class="card"><h2>Night file</h2><p
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20261211002221', busy=function(){ try{ return !!(document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20261211002907', busy=function(){ try{ return !!(document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
