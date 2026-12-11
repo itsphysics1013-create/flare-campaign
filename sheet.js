@@ -152,5 +152,18 @@ const SPECIES={
 'Half-Elf':['Darkvision 60 ft','Advantage on saves against Charmed; magic cannot put you to sleep','Two extra skills'],
 };
 function featsIn(fields){ const txt=Object.entries(fields||{}).filter(([k])=>/feat|trait|action|prof/i.test(k)).map(([,v])=>v).join('\n'); return Object.keys(FEATS).filter(n=>new RegExp('(^|[\\n*•=]\\s*)'+n.replace(/[-\\/^$*+?.()|[\]{}]/g,'\\$&')+'\\s*(•|\\n|:|\\(|\\[|$)','im').test(txt)) }
-window.FlareSheet={parse,stats,checks,weapons,putFile,getFile,delFile,FEATS,SPECIES,featsIn};
+// a plain text PDF: blocks are [kind,text] with kind h (heading), h2, p, li (tick-box line) or s (small)
+async function textPdf(title,sub,blocks){ const L=await lib(), doc=await L.PDFDocument.create(), F=await doc.embedFont(L.StandardFonts.TimesRoman), FB=await doc.embedFont(L.StandardFonts.TimesRomanBold), W=612,H=792,M=54, red=L.rgb(.48,.11,.07), ink=L.rgb(.1,.08,.05);
+  const MAP={'→':'->','←':'<-','−':'-','✓':'x',' ':' ',' ':' ',' ':' ','★':'*','▶':'>','≤':'<=','≥':'>='}, OK='‘’“”–—•…€';
+  const clean=t=>String(t==null?'':t).replace(/[\r\t]/g,' ').split('').map(c=>MAP[c]!==undefined?MAP[c]:(c.charCodeAt(0)<256||OK.includes(c))?c:'?').join('');
+  let pg=doc.addPage([W,H]), y=H-M, n=1; const foot=()=>pg.drawText(clean(title)+'  ·  page '+n,{x:M,y:30,size:8,font:F,color:L.rgb(.4,.35,.28)}), next=()=>{ foot(); pg=doc.addPage([W,H]); y=H-M; n++ };
+  const wrap=(t,f,sz,w)=>{ const out=[]; clean(t).split('\n').forEach(par=>{ let line=''; par.split(/ +/).forEach(wd=>{ const tr=line?line+' '+wd:wd; if(f.widthOfTextAtSize(tr,sz)>w&&line){ out.push(line); line=wd } else line=tr }); out.push(line) }); return out };
+  const put=(t,f,sz,x,gap,col)=>{ wrap(t,f,sz,W-M-x).forEach(l=>{ if(y<M+sz){ next() } pg.drawText(l,{x,y:y-sz,size:sz,font:f,color:col||ink}); y-=sz*1.28 }); y-=gap };
+  put(title,FB,20,M,2,red); if(sub) put(sub,F,10,M,4); pg.drawLine({start:{x:M,y},end:{x:W-M,y},thickness:1.5,color:red}); y-=10;
+  (blocks||[]).forEach(([k,t])=>{ if(k==='h'){ if(y<M+70) next(); y-=6; put(t,FB,15,M,1,red); pg.drawLine({start:{x:M,y:y+2},end:{x:W-M,y:y+2},thickness:.6,color:red}); y-=5 } else if(k==='h2'){ if(y<M+40) next(); y-=2; put(t,FB,11.5,M,1,red) } else if(k==='li'){ if(y<M+12) next(); pg.drawRectangle({x:M+2,y:y-9.5,width:8,height:8,borderColor:ink,borderWidth:.8}); put(t,F,10.5,M+17,2) } else if(k==='s'){ put(t,F,8.5,M+6,1,L.rgb(.3,.26,.2)) } else put(t,F,10.5,M,3) });
+  foot(); return await doc.save() }
+function savePdf(bytes,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ try{ a.remove() }catch(e){} },500) }
+// the Character Report as blocks, from the DM's report list
+function reportBlocks(list){ const B=[]; (list||[]).forEach(R=>{ B.push(['h',R.name+(R.cls?'  ('+R.cls+')':'')+(R.player?'  ·  '+R.player:'')]); B.push(['s',(R.nosheet?'No D&D Beyond sheet was loaded, so changes are measured from when the character was added by hand':'Compared with the sheet loaded')+' on '+new Date(R.since).toLocaleString()+'.']); if(!(R.sections||[]).length) B.push(['p','Nothing to change in D&D Beyond.']); (R.sections||[]).forEach(([h,rows])=>{ B.push(['h2',h]); rows.forEach(r=>B.push(['li',r])) }); if((R.ledger||[]).length){ B.push(['h2','What happened (for reference)']); R.ledger.forEach(l=>B.push(['s',new Date(l.at).toLocaleString()+'  ·  '+l.t])) } }); return B }
+window.FlareSheet={parse,stats,checks,weapons,putFile,getFile,delFile,FEATS,SPECIES,featsIn,textPdf,savePdf,reportBlocks};
 })();
