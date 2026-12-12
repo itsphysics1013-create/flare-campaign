@@ -725,7 +725,20 @@ const CACT=[
  ['sorcerer',1,'Innate Sorcery','B','Innate Sorcery','For 1 minute: +1 to your spell save DC and advantage on sorcerer spell attacks.'],
  ['sorcerer',2,'Metamagic (Sorcery Points)','F','Sorcery Points','Change a spell as you cast it: Quickened, Twinned, Subtle and others; costs Sorcery Points.'],
  ['warlock',1,'Eldritch Invocations','F','','Your invocations; check your sheet for the ones that act in combat.'],
- ['artificer',1,'Magical Tinkering','A','','Put a small magical property (light, a recorded message, a smell) into a Tiny object.'],
+ ['artificer',1,"Tinker's Magic",'A','Tinker’s Magic','With Tinker’s Tools, make a piece of useful mundane gear (rope, a torch, caltrops and the like) that lasts until your next Long Rest.'],
+ ['barbarian',5,'Extra Attack','F','','Attack twice when you take the Attack action.'],
+ ['cleric',10,'Divine Intervention','A','Divine Intervention','Cast any Cleric spell of level 5 or lower without a slot or components.'],
+ ['druid',2,'Wild Companion','A','Wild Shape','Spend a Wild Shape use (or a spell slot) to cast Find Familiar without material components; the familiar is a Fey.'],
+ ['fighter',2,'Tactical Mind','F','Second Wind','When you fail an ability check, spend a Second Wind use to add 1d10; if it still fails, the use is not spent.'],
+ ['fighter',5,'Extra Attack','F','','Attack twice when you take the Attack action.'],
+ ['monk',2,'Uncanny Metabolism','F','Uncanny Metabolism','When you roll Initiative: regain all Focus Points and heal one Martial Arts die plus your monk level.'],
+ ['paladin',2,"Paladin's Smite",'B','Paladin’s Smite (free Divine Smite)','Cast Divine Smite once without a spell slot: +2d8 radiant on the hit (more against Fiends and Undead).'],
+ ['paladin',5,'Extra Attack','F','','Attack twice when you take the Attack action.'],
+ ['monk',5,'Extra Attack','F','','Attack twice when you take the Attack action.'],
+ ['ranger',5,'Extra Attack','F','','Attack twice when you take the Attack action.'],
+ ['sorcerer',2,'Font of Magic','B','Sorcery Points','Turn a spell slot into Sorcery Points, or spend points to make a slot (no higher than level 5).'],
+ ['warlock',2,'Magical Cunning','F','Magical Cunning','A 1-minute rite: regain half your Pact Magic slots (round up).'],
+ ['wizard',1,'Arcane Recovery','F','Arcane Recovery','After a Short Rest: recover spell slots totalling half your wizard level (round up), none of level 6 or higher.'],
  ['artificer',7,'Flash of Genius','R','','When you or an ally within 30 ft makes a check or save, add your Intelligence modifier.'],
 ];
 const EXTRA={fighter:[[5,2],[11,3],[20,4]],barbarian:[[5,2]],monk:[[5,2]],paladin:[[5,2]],ranger:[[5,2]]};
@@ -859,8 +872,8 @@ function dcBox(ab,dc){ return `<span class="dd-dc"><small>${esc(String(ab||'').s
 function rngTxt(r){ if(!r) return '—'; const m=/^(\d+)\/(\d+)$/.exec(r); if(m) return `<b>${m[1]}</b> <small>(${m[2]})</small>`; if(/^\d+$/.test(r)) return `<b>${r}</b> <small>ft.</small>`; return esc(String(r).replace(/ feet/,' ft.')) }
 function ctAb(ct){ ct=String(ct||''); return /^Action/i.test(ct)?'1A':/^Bonus/i.test(ct)?'1BA':/^Reaction/i.test(ct)?'1R':ct.replace(/^(\d+) minutes?$/,'$1m').replace(/^(\d+) hours?$/,'$1h') }
 function durAb(d){ return String(d||'').replace(/^Instantaneous$/i,'').replace(/(\d+) rounds?/i,'$1r').replace(/(\d+) minutes?/i,'$1m').replace(/(\d+) hours?/i,'$1h').replace(/(\d+) days?/i,'$1d').replace(/^Concentration,?\s*up to\s*/i,'') }
-const RECH={'Second Wind':'Short Rest','Action Surge':'Short Rest','Focus Points':'Short Rest','Channel Divinity':'Short Rest','Indomitable':'Long Rest','Lay on Hands (hit points)':'Long Rest','Sorcery Points':'Long Rest','Innate Sorcery':'Long Rest','Rage':'Long Rest','Wild Shape':'Long Rest','Heroic Inspiration':'when the DM gives it'};
-function rechOf(s,r){ const q=(s.rs||[]).find(x=>x[0]===r); if(q&&q[3]) return {short:'Short Rest',long:'Long Rest',none:'when the DM gives it',day:'Dawn',dawn:'Dawn'}[q[3]]||q[3]; if(r==='Bardic Inspiration') return (lvOf(s).bard||0)>=5?'Short Rest':'Long Rest'; return RECH[r]||'rest' }
+const RECH={'Second Wind':'Long Rest (one comes back on a Short Rest)','Action Surge':'Short Rest','Focus Points':'Short Rest','Channel Divinity':'Long Rest (one comes back on a Short Rest)','Indomitable':'Long Rest','Lay on Hands (hit points)':'Long Rest','Sorcery Points':'Long Rest','Innate Sorcery':'Long Rest','Rage':'Long Rest (one comes back on a Short Rest)','Wild Shape':'Long Rest (one comes back on a Short Rest)','Heroic Inspiration':'when the DM gives it'};
+function rechOf(s,r){ const q=(s.rs||[]).find(x=>x[0]===r); if(q&&q[3]) return {short:'Short Rest',long:'Long Rest','long+1':'Long Rest (one comes back on a Short Rest)',none:'when the DM gives it',day:'Dawn',dawn:'Dawn'}[q[3]]||q[3]; if(r==='Bardic Inspiration') return (lvOf(s).bard||0)>=5?'Short Rest':'Long Rest'; return RECH[r]||'rest' }
 function profOf(s){ const L=clsList(s.cl).reduce((a,[,l])=>a+l,0)||s.lv||1; return 2+Math.floor((L-1)/4) }
 function ddUi(){ return LS.get('flare.pl.ui',{})||{} }
 function usesBoxes(n,s,res,kitId){ const r=(s.rs||[]).find(q=>q[0]===res); if(!r) return ''; const [,mx,used]=r; if(mx>20) return `<div class="dd-uses"><b>${mx-used}</b> of ${mx} left <button class="alt dd-sm" data-dduse="${esc(kitId)}" ${mx-used<=0?'disabled':''}>Use 1</button> <span class="muted">/ ${esc(rechOf(s,res))}</span></div>`;
@@ -1106,7 +1119,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1797099442'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1797100607'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
@@ -1135,7 +1148,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#full').hidden=tr
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20261212181722', busy=function(){ try{ return !!(window.FLARE_BUSY||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20261212183647', busy=function(){ try{ return !!(window.FLARE_BUSY||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
