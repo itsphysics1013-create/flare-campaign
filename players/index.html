@@ -862,6 +862,9 @@ async function useAct(n,a,quiet){ const s=(LS.get('flare.pl.res',{})||{})[n]; if
     else await sendUp({t:'pplan',id:rid(),who:n,text:planText(n),use:a.name});
     if(a.kind!=='sw'&&a.kind!=='mv') planMark(n,a.planId||a.id); resView('Used: '+a.name+'.') }catch(e){ resView('Could not reach the DM. Tell them, and try again.') } }
 function plans(n){ return (LS.get('flare.pl.plan2',{})||{})[n]||[] }
+// a blow or squall job is only the plan for that storm round: once the round has moved on, the storm is over, or (for the blow, which has no Initiative turns) a normal fight is running, it comes off My turn by itself
+function sqPlanClean(){ try{ const c=cityGet(), on=!!c.sq.on&&!(c.sq.at&&Date.now()-c.sq.at>6*3600e3), A=LS.get('flare.pl.plan2',{})||{}, changed=[]; Object.keys(A).forEach(n=>{ const P=A[n]||[], Q=P.filter(x=>{ const m=/^sq(\d+)$/.exec(String(x.id)); if(!m) return true; if(!on||+m[1]!==+c.sq.r) return false; if(c.sq.ev==='gale'&&typeof INIT!=='undefined'&&INIT&&INIT.go) return false; return true }); if(Q.length!==P.length){ A[n]=Q; changed.push(n) } }); if(changed.length){ LS.set('flare.pl.plan2',A); changed.forEach(n=>{ try{ planSend(n,planText(n)) }catch(e){} }); if(VIEW==='res') resView() } }catch(e){} }
+setInterval(sqPlanClean,3000);
 function planText(n){ return plans(n).map(p=>p.name+(p.done?' (done)':'')).join(' · ') }
 function planSet(n,P){ const A=LS.get('flare.pl.plan2',{}); A[n]=P; LS.set('flare.pl.plan2',A); planSend(n,planText(n)) }
 function planAdd(n,a,extra){ const P=plans(n); if((a.cost==='A'||a.cost==='B')&&P.some(p=>p.cost===a.cost&&p.id!==a.id)){ resView('Your '+COST[a.cost]+' is already planned ('+P.find(p=>p.cost===a.cost).name+'). Cancel it in My turn to pick another.'); return false } planSet(n,P.filter(p=>p.id!==a.id).concat([Object.assign({id:a.id,name:a.name,cost:a.cost},extra||{})])); return true }
@@ -1186,7 +1189,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1797120017'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1797120594'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
@@ -1215,7 +1218,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#full').hidden=tr
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20261213000017', busy=function(){ try{ return !!(window.FLARE_BUSY||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20261213000954', busy=function(){ try{ return !!(window.FLARE_BUSY||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
