@@ -8,10 +8,13 @@ const num=v=>{const m=/-?\+?\d+/.exec(String(v||'').replace('−','-'));return m
 function libUrl(){const s=document.currentScript||[...document.scripts].find(x=>/sheet\.js/.test(x.src));return new URL('pdf-lib.min.js',s.src).href}
 const LIB=libUrl(); let libP=null;
 function lib(){return libP||(libP=new Promise((res,rej)=>{if(window.PDFLib)return res(window.PDFLib);const s=document.createElement('script');s.src=LIB;s.onload=()=>res(window.PDFLib);s.onerror=()=>rej(new Error('Could not load the PDF reader.'));document.head.appendChild(s)}))}
+// Dec 15: D&D Beyond writes long values as hex strings broken over several lines; pdf-lib does not skip the line breaks, so the
+// text came out shifted by a byte (garbled). Strip everything that is not a hex digit before decoding.
+function hexFix(P,v){ try{ if(P.PDFHexString&&v instanceof P.PDFHexString){ const raw=String(v.asString?v.asString():v.value||''), h=raw.replace(/[^0-9a-fA-F]/g,''); if(h.length!==raw.length) return P.PDFHexString.of(h).decodeText() } }catch(e){} return v.decodeText?v.decodeText():(v.asString?v.asString():String(v)).replace(/^\//,'') }
 async function parse(bytes){ const P=await lib(); let doc; try{doc=await P.PDFDocument.load(bytes,{ignoreEncryption:true,updateMetadata:false})}catch(e){throw new Error('That file could not be read as a PDF.')}
   const fields={}; let list=[]; try{list=doc.getForm().getFields()}catch(e){}
   for(const f of list){ let v=''; try{ if(typeof f.getText==='function') v=f.getText()||''; else if(typeof f.isChecked==='function') v=f.isChecked()?'yes':''; else if(typeof f.getSelected==='function') v=(f.getSelected()||[]).join(', ') }catch(e){} if(v!=='') fields[f.getName()]=String(v).trim(); }
-  if(!Object.keys(fields).length){ try{ const T=P.PDFName.of('T'), V=P.PDFName.of('V'); doc.context.enumerateIndirectObjects().forEach(([ref,obj])=>{ if(!(obj instanceof P.PDFDict)) return; const t=obj.get(T), v=obj.get(V); if(!t||!v) return; const name=t.decodeText?t.decodeText():String(t), val=v.decodeText?v.decodeText():(v.asString?v.asString():String(v)).replace(/^\//,''); if(name&&val!==''&&!(name in fields)) fields[name]=String(val).trim() }) }catch(e){} }
+  if(!Object.keys(fields).length){ try{ const T=P.PDFName.of('T'), V=P.PDFName.of('V'); doc.context.enumerateIndirectObjects().forEach(([ref,obj])=>{ if(!(obj instanceof P.PDFDict)) return; const t=obj.get(T), v=obj.get(V); if(!t||!v) return; const name=t.decodeText?t.decodeText():String(t), val=hexFix(P,v); if(name&&val!==''&&!(name in fields)) fields[name]=String(val).trim() }) }catch(e){} }
   if(!Object.keys(fields).length) throw new Error('This PDF has no form fields to read. In D&D Beyond use "Export to PDF" on the character sheet; a printed or scanned copy cannot be read.');
   return fields; }
 function stats(fields){ const N={}; for(const [k,v] of Object.entries(fields)){ if(!(norm(k) in N)) N[norm(k)]=v } for(const [k,v] of Object.entries(fields)){ const b=norm(k).replace(/\d+$/,''); if(b&&!(b in N)) N[b]=v } const g=(...ks)=>{for(const k of ks){if(N[k]!=null&&N[k]!=='')return N[k]}return ''};
@@ -24,7 +27,9 @@ function stats(fields){ const N={}; for(const [k,v] of Object.entries(fields)){ 
   // spells, slots, hit dice and defences as the sheet lists them
   const spells=[], slots={}; let lvl=0; const idx=k=>{const m=/(\d+)$/.exec(k);return m?+m[1]:-1}, F=Object.entries(fields);
   const heads={}; F.forEach(([k,v])=>{ if(/^spellHeader\d+$/.test(k)){ const m=/(\d)(st|nd|rd|th)\s+LEVEL/i.exec(v); heads[idx(k)]=/CANTRIP/i.test(v)?0:(m?+m[1]:null) } });
-  F.forEach(([k,v])=>{ if(/^spellSlotHeader\d+$/.test(k)){ const L=heads[idx(k)], m=/(\d+)\s+Slots?/i.exec(v); if(L&&m) slots[L]={m:+m[1],u:0} } });
+  F.forEach(([k,v])=>{ if(/^spellSlotHeader\d+$/.test(k)){ const L=heads[idx(k)], m=/(\d+)\s+(Slots?|Pact)/i.exec(v); if(L&&m) slots[L]={m:+m[1],u:0} } });
+  // Dec 15: the sheet lists only the levels it has spells at; the slots at the other levels come from the class table
+  { const T=tableSlots(cl); Object.entries(T).forEach(([L,n])=>{ if(!slots[L]) slots[L]={m:n,u:0} }) }
   F.filter(([k])=>/^spellName\d+$/.test(k)).sort((a,b)=>idx(a[0])-idx(b[0])).forEach(([k,v])=>{ const i=idx(k), dur=fields['spellDuration'+i]||''; spells.push({n:v.replace(/\s*\[.*$/,'').trim(),src:fields['spellSource'+i]||'',ct:fields['spellCastingTime'+i]||'',rng:fields['spellRange'+i]||'',dur:dur.replace(/^Concentration,\s*/i,''),conc:/concentration/i.test(dur),page:fields['spellPage'+i]||''}) });
   const hd=/(\d+)d(\d+)/.exec(g('total','hitdice','hd')||''), defs=g('defenses')||'', res=[], imm=[];
   defs.split(/\n|;/).forEach(line=>{ const m=/(Resistances?|Immunities|Immunity)\s*[-:]\s*(.+)/i.exec(line); if(m) m[2].split(/,|\band\b/).forEach(w=>{ const t=w.trim().toLowerCase().split(' ')[0]; if(t) (/^Res/i.test(m[1])?res:imm).push(t) }) });
@@ -34,6 +39,11 @@ function stats(fields){ const N={}; for(const [k,v] of Object.entries(fields)){ 
     ac:num(g('ac','armorclass')),init:num(g('init','initiative')),speed:g('speed'),maxhp:num(g('maxhp','hpmax','hitpointmaximum','maxhitpoints')),pb:num(g('profbonus','proficiencybonus'))||2+Math.floor((level-1)/4),
     pp:num(g('passive1','passiveperception','passivewisdomperception','passive')),shield:Object.values(fields).some(v=>/\bshield\b/i.test(v))}; }
 // languages a character speaks (Dec 14): the D&D Beyond sheet keeps them under === LANGUAGES === in ProficienciesLang
+// spell slots by class level (2024 tables): full casters, half casters (rounded up), and a warlock's Pact Magic slots
+const FULL=[[2],[3],[4,2],[4,3],[4,3,2],[4,3,3],[4,3,3,1],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2,1],[4,3,3,3,2,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1,1],[4,3,3,3,3,1,1,1,1],[4,3,3,3,3,2,1,1,1],[4,3,3,3,3,2,2,1,1]];
+function tableSlots(cls){ let cl=0, pact=null; String(cls||'').split(/[\/,]/).forEach(p=>{ const m=/([A-Za-z' ]+?)\s*(\d+)\s*$/.exec(p.trim()); if(!m) return; const c=m[1].trim().toLowerCase().split(' ')[0], l=+m[2];
+    if(['bard','cleric','druid','sorcerer','wizard'].includes(c)) cl+=l; else if(['paladin','ranger','artificer'].includes(c)) cl+=Math.ceil(l/2); else if(c==='warlock') pact={n:l>=17?4:l>=11?3:l>=2?2:1,l:Math.min(5,Math.ceil(l/2))}; });
+  const out={}; if(cl>0) FULL[Math.min(20,cl)-1].forEach((n,i)=>out[i+1]=n); if(pact) out[pact.l]=(out[pact.l]||0)+pact.n; return out }
 function langs(t){ t=String(t||''); if(!t) return []; let m=/LANGUAGES\s*[=:\-]*\s*([\s\S]*?)(?:={3}|$)/i.exec(t)||/Languages?\s*[:\-]\s*([^\n]*)/i.exec(t); let x=m?m[1]:(/armou?r|weapon|tool|===/i.test(t)?'':t); return x.split(/[,;\n]+/).map(w=>w.replace(/\(.*?\)/g,'').trim()).filter(w=>w&&w.length<30&&!/^none$/i.test(w)) }
 function weapons(fields){ const out=[], F=Object.entries(fields||{}), by={}; F.forEach(([k,v])=>{ const n=norm(k); let m;
     if((m=/^wpnname(\d*)$/.exec(n))){ const i=m[1]||'1'; (by[i]=by[i]||{}).n=v } else if((m=/^wpn(\d+)atkbonus$/.exec(n))){ (by[m[1]]=by[m[1]]||{}).hit=v } else if((m=/^wpn(\d+)damage$/.exec(n))){ (by[m[1]]=by[m[1]]||{}).dmg=v } else if((m=/^wpnnotes?(\d+)$/.exec(n))){ (by[m[1]]=by[m[1]]||{}).note=v } });
@@ -154,6 +164,49 @@ const SPECIES={
 'Half-Elf':['Darkvision 60 ft','Advantage on saves against Charmed; magic cannot put you to sleep','Two extra skills'],
 };
 function featsIn(fields){ const txt=Object.entries(fields||{}).filter(([k])=>/feat|trait|action|prof/i.test(k)).map(([,v])=>v).join('\n'); return Object.keys(FEATS).filter(n=>new RegExp('(^|[\\n*•=]\\s*)'+n.replace(/[-\\/^$*+?.()|[\]{}]/g,'\\$&')+'\\s*(•|\\n|:|\\(|\\[|$)','im').test(txt)) }
+// things on a sheet the program has no entry for yet (Dec 15): a species, class, subclass, feat, feature, option or spell.
+// "Known" means the program has a rule summary, a pre-set effect or its own code for it. CODED matches the DM page's WFEATS.
+const CODED=['Divine Smite','Blessed Strikes','Divine Strike','Potent Spellcasting','Agonizing Blast','Repelling Blast','Careful Spell','Distant Spell','Empowered Spell','Extended Spell','Heightened Spell','Quickened Spell','Seeking Spell','Subtle Spell','Transmuted Spell','Twinned Spell','Cunning Strike','Improved Cunning Strike','Devious Strikes','Combat Superiority','Battle Master','Superior Technique','Ambush','Bait and Switch','Brace','Commander\u2019s Strike','Commanding Presence','Disarming Attack','Distracting Strike','Evasive Footwork','Feinting Attack','Goading Attack','Grappling Strike','Lunging Attack','Maneuvering Attack','Menacing Attack','Parry','Precision Attack','Pushing Attack','Quick Toss','Rally','Riposte','Sweeping Attack','Tactical Assessment','Trip Attack','Steady Aim','Extra Attack','Two Extra Attacks','Three Extra Attacks','Thirsting Blade','Evasion','Uncanny Dodge','Great Weapon Fighting','Two-Weapon Fighting','Dueling','Archery','Defense','Thrown Weapon Fighting','Protection','Interception','Blind Fighting','Unarmed Fighting','Savage Attacker','Great Weapon Master','Dual Wielder','Polearm Master','Sharpshooter','Crossbow Expert','Tavern Brawler','Charger','Martial Adept','Sentinel','Crusher','Piercer','Slasher','Improved Critical','Superior Critical','Frenzy','Reckless Attack','Brutal Strike','Potent Cantrip','Open Hand Technique','Deflect Missiles','Deflect Attacks','Stunning Strike','Weapon Mastery','Sneak Attack','Colossus Slayer','Fey Touched','Magic Initiate','Hunter\u2019s Mark','Rage','Relentless Rage','Persistent Rage','Feral Instinct','Mindless Rage','Retaliation','Indomitable Might','Improved Brutal Strike','Boon of Irresistible Offense','Boon of Combat Prowess','Boon of Spell Recall','Grappler','Foe Slayer','Sculpt Spells','Empowered Evocation','Overchannel','Spell Mastery','Signature Spells','Elemental Adept','Unsettling Words','Infectious Inspiration','Silver Tongue','Unfailing Inspiration','Superior Inspiration','Universal Speech','Ranger\u2019s Companion','Primal Companion','Bestial Fury','Exceptional Training','Share Spells','Vanish','Intimidating Presence','Instinctive Pounce'];
+// subclasses the code handles by name (Dec 15)
+const HANDLED=['Beast Master'];
+const SKIP=/^(core .* traits|spellcasting|pact magic|(.* )?ability score (improvements?|increases?)|epic boon|creature type|size|speed|languages?|darkvision|hit points|proficiencies|skills?|expertise|age|alignment|.* spells|spell list|weapon mastery|.* subclass|subclass features?|fighting style( feat)?|draconic ancestry|damage resistance|ability scores?|origin feat|background feature)$/i;
+const USE=/^(\d+\s*\/\s*(long|short) rest|\d+\s+(action|bonus action|reaction|minute|hour)s?|no action|special|strength|dexterity|constitution|intelligence|wisdom|charisma|increase .*)$/i;
+const CHOOSE=/subclass$|order$|fighting style|invocation|pact boon|metamagic|hunter.s prey|defensive tactics|superior hunter|maneuver|combat superiority|epic boon|mystic arcanum|arcane shot|rune carver/i;
+const bare=n=>String(n||'').replace(/\s*\(.*?\)\s*/g,' ').replace(/\s+/g,' ').trim();
+let KC=null;
+function kctx(ctx){ ctx=ctx||{}; if(KC&&KC.src===ctx&&KC.nr===(ctx.rules||[]).length&&KC.ns===(ctx.spells||[]).length) return KC; const N=new Set(), sub=new Set(), sp=new Set(), add=n=>{ if(n){ N.add(norm(bare(n))); N.add(norm(n)) } };
+  (ctx.rules||[]).forEach(r=>{ add(r.n); const m=/\(([^)]+)\)\s*$/.exec(r.of||''); if(m) sub.add(norm(m[1])) });
+  Object.keys(FEATS).forEach(add); Object.keys(SPECIES).forEach(add); CODED.forEach(add); HANDLED.forEach(add); (ctx.coded||[]).forEach(add); Object.keys(ctx.pre||{}).forEach(add); (ctx.extra||[]).forEach(add);
+  (ctx.spells||[]).forEach(s=>sp.add(norm(s&&s.n!=null?s.n:s)));
+  const desc=(ctx.rules||[]).map(r=>String(r.desc||'').toLowerCase().replace(/[’‘]/g,"'")).join('\n'), spOf=[...new Set((ctx.rules||[]).filter(r=>r.cat==='Species trait').map(r=>r.of).filter(Boolean).concat(Object.keys(SPECIES)))];
+  return KC={src:ctx,nr:(ctx.rules||[]).length,ns:(ctx.spells||[]).length,N,sub,sp,desc,spOf} }
+const ttl=s=>String(s||'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
+function unknowns(fields,st,ctx){ const K=kctx(ctx), out=[], seen=new Set(), put=(k,n,x)=>{ const key=k+':'+norm(n); if(!n||seen.has(key)) return; seen.add(key); out.push(Object.assign({k,n},x||{})) };
+  const known=n=>K.N.has(norm(bare(n)))||K.N.has(norm(n)), said=n=>{ const t=bare(n).toLowerCase().replace(/[’‘]/g,"'"); return t.length>=5&&K.desc.includes(t) };
+  try{ st=st||stats(fields) }catch(e){ st={} }
+  (st.classes||[]).forEach(c=>{ if(!DIE[String(c.c).toLowerCase().trim()]) put('Class',c.c) });
+  const spc=String(st.species||'').trim(), rx=o=>new RegExp('(^|[^a-z])'+String(o).toLowerCase().replace(/[-\\/^$*+?.()|[\]{}]/g,'\\$&')+'([^a-z]|$)'), spKnown=!spc||K.spOf.some(o=>rx(o).test(spc.toLowerCase()))||known(spc);
+  if(!spKnown) put('Species',spc);
+  const txt=Object.entries(fields||{}).filter(([k])=>/^FeaturesTraits\d*$/i.test(k)).sort((a,b)=>(+((/\d+$/.exec(a[0])||[1])[0]))-(+((/\d+$/.exec(b[0])||[1])[0]))).map(([,v])=>v).join('\n');
+  let kind='', cls='', ok=true, item=null;
+  txt.split('\n').forEach(raw=>{ const line=raw.trim(); let m;
+    if((m=/^===\s*(.+?)\s*===$/.exec(line))){ const h=m[1]; item=null; ok=true;
+      if(/^FEATS$/i.test(h)) kind='feat';
+      else if(/TRAITS$/i.test(h)){ kind='species'; ok=spKnown }
+      else if((m=/^(.+?)\s+FEATURES$/i.exec(h))&&!/BACKGROUND/i.test(m[1])){ kind='class'; cls=m[1].toLowerCase(); ok=!!DIE[cls]; if(!ok) put('Class',ttl(m[1])) }
+      else kind='other';
+      return }
+    if((m=/^\*\s*(.+?)\s*(•.*)?$/.exec(line))){ const n=m[1].trim().replace(/^\d+:\s*/,''); item=n; if(SKIP.test(bare(n))) return;
+      if(kind==='class'&&ok&&!known(n)&&!said(n)) put('Feature',n,{of:ttl(cls)});
+      else if(kind==='feat'&&!known(n)) put('Feat',n);
+      return }
+    if((m=/^\|\s*(.+?)\s*(•.*)?$/.exec(line))&&item&&ok&&kind==='class'){ const n=m[1].trim(); if(!n||USE.test(n)||/:/.test(n)||/\/\s*(long|short) rest|\baction\b/i.test(m[2]||'')) return;
+      if(/subclass$/i.test(item)){ if(!K.sub.has(norm(bare(n)))&&!known(n)) put('Subclass',bare(n),{of:ttl(cls)}); return }
+      if(CHOOSE.test(item)&&!known(n)&&!said(n)) put('Option',n,{of:item}) } });
+  (st.spells||[]).forEach(s=>{ if(s&&s.n&&!K.sp.has(norm(s.n))&&!K.sp.has(norm(bare(s.n)))&&!known(s.n)) put('Spell',bare(s.n)) });
+  return out }
+function unkSig(list){ const s=(list||[]).map(x=>x.k+':'+x.n).sort().join('|'); let h=5381, g=0; for(let i=0;i<s.length;i++){ h=((h*33)^s.charCodeAt(i))>>>0; g=(g*31+s.charCodeAt(i))>>>0 } return (list||[]).length+'-'+h.toString(36)+g.toString(36) }
+function unkText(list,max){ max=max||12; const L=(list||[]).map(x=>x.k+': '+x.n+(x.of&&x.k!=='Class'?' ('+x.of+')':'')); return L.slice(0,max).join(' · ')+(L.length>max?' · and '+(L.length-max)+' more':'') }
 // a plain text PDF: blocks are [kind,text] with kind h (heading), h2, p, li (tick-box line) or s (small)
 async function textPdf(title,sub,blocks){ const L=await lib(), doc=await L.PDFDocument.create(), F=await doc.embedFont(L.StandardFonts.TimesRoman), FB=await doc.embedFont(L.StandardFonts.TimesRomanBold), W=612,H=792,M=54, red=L.rgb(.48,.11,.07), ink=L.rgb(.1,.08,.05);
   const MAP={'→':'->','←':'<-','−':'-','✓':'x',' ':' ',' ':' ',' ':' ','★':'*','▶':'>','≤':'<=','≥':'>='}, OK='‘’“”–—•…€';
@@ -171,5 +224,5 @@ function reportBlocks(list){ const B=[]; (list||[]).forEach(R=>{ B.push(['h',R.n
 // squeeze a long string for the relay (a sheet is five times smaller this way), and open it again
 async function pack(str){ if(typeof CompressionStream==='undefined') return null; const buf=new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let bin=''; for(let i=0;i<buf.length;i+=8192) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192)); return btoa(bin) }
 async function unpack(b64){ const bin=atob(b64), buf=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) buf[i]=bin.charCodeAt(i); return await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text() }
-window.FlareSheet={parse,stats,checks,weapons,putFile,getFile,delFile,FEATS,SPECIES,featsIn,textPdf,savePdf,reportBlocks,pack,unpack};
+window.FlareSheet={parse,stats,tableSlots,checks,weapons,putFile,getFile,delFile,FEATS,SPECIES,featsIn,CODED,unknowns,unkSig,unkText,textPdf,savePdf,reportBlocks,pack,unpack};
 })();
