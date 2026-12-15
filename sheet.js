@@ -178,9 +178,9 @@ let KC=null;
 function kctx(ctx){ ctx=ctx||{}; if(KC&&KC.src===ctx&&KC.nr===(ctx.rules||[]).length&&KC.ns===(ctx.spells||[]).length) return KC; const N=new Set(), sub=new Set(), sp=new Set(), add=n=>{ if(n){ N.add(norm(bare(n))); N.add(norm(n)) } };
   (ctx.rules||[]).forEach(r=>{ add(r.n); const m=/\(([^)]+)\)\s*$/.exec(r.of||''); if(m) sub.add(norm(m[1])) });
   Object.keys(FEATS).forEach(add); Object.keys(SPECIES).forEach(add); CODED.forEach(add); HANDLED.forEach(add); (ctx.coded||[]).forEach(add); Object.keys(ctx.pre||{}).forEach(add); (ctx.extra||[]).forEach(add);
-  (ctx.spells||[]).forEach(s=>sp.add(norm(s&&s.n!=null?s.n:s)));
+  const spNo=new Set(); (ctx.spells||[]).forEach(s=>{ sp.add(norm(s&&s.n!=null?s.n:s)); if(s&&s.n!=null&&s.ddb&&!s.desc&&('desc' in s)) spNo.add(norm(s.n)) });
   const desc=(ctx.rules||[]).map(r=>String(r.desc||'').toLowerCase().replace(/[’‘]/g,"'")).join('\n'), spOf=[...new Set((ctx.rules||[]).filter(r=>r.cat==='Species trait').map(r=>r.of).filter(Boolean).concat(Object.keys(SPECIES)))];
-  return KC={src:ctx,nr:(ctx.rules||[]).length,ns:(ctx.spells||[]).length,N,sub,sp,desc,spOf} }
+  return KC={src:ctx,nr:(ctx.rules||[]).length,ns:(ctx.spells||[]).length,N,sub,sp,spNo,desc,spOf} }
 const ttl=s=>String(s||'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
 function unknowns(fields,st,ctx){ const K=kctx(ctx), out=[], seen=new Set(), put=(k,n,x)=>{ const key=k+':'+norm(n); if(!n||seen.has(key)) return; seen.add(key); out.push(Object.assign({k,n},x||{})) };
   const known=n=>K.N.has(norm(bare(n)))||K.N.has(norm(n)), said=n=>{ const t=bare(n).toLowerCase().replace(/[’‘]/g,"'"); return t.length>=5&&K.desc.includes(t) };
@@ -204,7 +204,7 @@ function unknowns(fields,st,ctx){ const K=kctx(ctx), out=[], seen=new Set(), put
     if((m=/^\|\s*(.+?)\s*(•.*)?$/.exec(line))&&item&&ok&&kind==='class'){ const n=m[1].trim(); if(!n||USE.test(n)||/:/.test(n)||/\/\s*(long|short) rest|\baction\b/i.test(m[2]||'')) return;
       if(/subclass$/i.test(item)){ if(!K.sub.has(norm(bare(n)))&&!known(n)) put('Subclass',bare(n),{of:ttl(cls)}); return }
       if(CHOOSE.test(item)&&!known(n)&&!said(n)) put('Option',n,{of:item}) } });
-  (st.spells||[]).forEach(s=>{ if(s&&s.n&&!K.sp.has(norm(s.n))&&!K.sp.has(norm(bare(s.n)))&&!known(s.n)) put('Spell',bare(s.n)) });
+  (st.spells||[]).forEach(s=>{ if(!s||!s.n) return; if(!K.sp.has(norm(s.n))&&!K.sp.has(norm(bare(s.n)))&&!known(s.n)) put('Spell',bare(s.n)); else if(K.spNo&&(K.spNo.has(norm(s.n))||K.spNo.has(norm(bare(s.n))))) put('Spell',bare(s.n),{of:'numbers only: no description yet'}) });
   return out }
 function unkSig(list){ const s=(list||[]).map(x=>x.k+':'+x.n).sort().join('|'); let h=5381, g=0; for(let i=0;i<s.length;i++){ h=((h*33)^s.charCodeAt(i))>>>0; g=(g*31+s.charCodeAt(i))>>>0 } return (list||[]).length+'-'+h.toString(36)+g.toString(36) }
 function unkText(list,max){ max=max||12; const L=(list||[]).map(x=>x.k+': '+x.n+(x.of&&x.k!=='Class'?' ('+x.of+')':'')); return L.slice(0,max).join(' · ')+(L.length>max?' · and '+(L.length-max)+' more':'') }
