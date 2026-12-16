@@ -764,9 +764,12 @@ let sendQ=Promise.resolve();
 async function sendUp(msg){ actedAs(msg); const key=await crypto.subtle.importKey('raw',b64d(INDEX.relay.k),'AES-GCM',false,['encrypt']), iv=crypto.getRandomValues(new Uint8Array(12));
   const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(msg)))), body=new Uint8Array(12+ct.length); body.set(iv); body.set(ct,12);
   let bin=''; body.forEach(b=>bin+=String.fromCharCode(b));
-  const body64=btoa(bin), one=async()=>{ const r=await fetch(relayBase()+'/'+INDEX.relay.topic,{method:'POST',headers:relayHdr(),body:body64}); if(!r.ok) throw new Error('relay '+r.status) };
-  // one failed send must not poison every send after it: start each from a clean queue, and try twice
-  return sendQ=sendQ.catch(()=>{}).then(async()=>{ try{ await one() }catch(e){ await new Promise(r=>setTimeout(r,2500)); await one() } await new Promise(r=>setTimeout(r,1300)); }); }
+  const body64=btoa(bin), born=Date.now(), one=async()=>{ const r=await fetch(relayBase()+'/'+INDEX.relay.topic,{method:'POST',headers:relayHdr(),body:body64}); if(!r.ok){ const er=new Error('relay '+r.status); er.hard=!(r.status===429||r.status>=500); throw er } };
+  // one failed send must not poison every send after it: start each from a clean queue. v117: a send that cannot get out is tried again for up to 45 seconds (a blip in the signal no longer loses it), and a bar says so.
+  UPPEND++;
+  return sendQ=sendQ.catch(()=>{}).then(async()=>{ let n=0; for(;;){ try{ await one(); break }catch(e){ if(e.hard||Date.now()-born>UPKEEP){ UPPEND=Math.max(0,UPPEND-1); upBar(-1); throw e } n++; upBar(1); await new Promise(r=>setTimeout(r,Math.min(6000,1500*n))) } } UPPEND=Math.max(0,UPPEND-1); upBar(0); await new Promise(r=>setTimeout(r,1300)); }); }
+let UPPEND=0, UPKEEP=45000, UPBT=null;
+function upBar(st){ let b=document.getElementById('upbar'); if(st===0){ if(b&&!UPPEND&&!b.dataset.bad) b.remove(); return } clearTimeout(UPBT); if(!b){ b=document.createElement('div'); b.id='upbar'; b.setAttribute('role','status'); document.body.appendChild(b) } b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:90;color:#fff;padding:.4em .7em;font-weight:bold;text-align:center;font-size:.92em;background:'+(st<0?'#a4161a':'#8a5a00'); if(st<0) b.dataset.bad='1'; else delete b.dataset.bad; b.textContent=st<0?'That did not reach the DM. Check the signal on this phone, then press it again.':'No signal to the table just now. Trying again by itself: '+UPPEND+' waiting. You do not need to press anything.'; if(st<0) UPBT=setTimeout(()=>{ const x=document.getElementById('upbar'); if(x) x.remove() },9000) }
 // the Character Report (what to change in D&D Beyond), fetched from the DM's screen and saved as a PDF
 const REPP={};
 function repMsg(m){ try{ const r=REPP[m.id]=REPP[m.id]||{n:m.n,p:{}}; r.p[m.i]=m.d; if(Object.keys(r.p).length<r.n) return; let s=''; for(let i=0;i<r.n;i++) s+=r.p[i]; delete REPP[m.id]; const o=JSON.parse(s), old=LS.get('flare.pl.rep',null); if(old&&old.at>=o.at) return; LS.set('flare.pl.rep',o); if(VIEW==='sheet'){ const el=document.getElementById('repbox'); if(el){ el.outerHTML=repCard('The report has arrived.'); repWire() } } }catch(e){} }
@@ -1780,7 +1783,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1797449030'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1797455961'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
@@ -1809,7 +1812,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#full').hidden=tr
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20261216192350', busy=function(){ try{ return !!(window.FLARE_BUSY||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20261216211921', busy=function(){ try{ return !!(window.FLARE_BUSY||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
