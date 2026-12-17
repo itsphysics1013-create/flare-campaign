@@ -1,0 +1,11 @@
+# The Flare relay: a small message relay for the DM page and the players' phones (code in /relay).
+services:
+  - type: web
+    name: mikebski-flare-relay
+    runtime: python
+    plan: free
+    rootDir: relay
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
