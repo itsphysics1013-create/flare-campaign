@@ -175,9 +175,10 @@ const FMCND=/\b(Blinded|Charmed|Deafened|Frightened|Grappled|Incapacitated|Paral
 function fmOne(t){ t=String(t||'').replace(/[\u2212\u2013]/g,'-').replace(/\s+/g,' ').trim(); if(t.length<12) return null; const r={}, DX='\\d+d\\d+(?:\\s*[+-]\\s*\\d+)?', D='('+DX+')', dn=x=>String(x).replace(/\s+/g,''); let m;
   // a save somebody else makes
   const them=/\b(?:each|every|the|a|an|that|those|any)\s+(?:[a-z]+\s+)?(?:target|creature|enemy|undead|fiend|attacker)s?\b|\bcreatures? (?:of your choice|within|in)\b|\b(?:it|they) must\b/i.test(t), own=/\byou (?:can |must |may |to )?(?:make|succeed on|roll)\b[^.]{0,14}(?:Str|Dex|Con|Int|Wis|Cha)/i.test(t)||/\ballows you to make\b/i.test(t);
-  if((m=/DC\s*(\d+)\s*(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s*(?:\([A-Za-z ]+\)\s*)?sav/i.exec(t))){ r.dc=+m[1]; r.sv=FMAB[m[2].toLowerCase()] }
+  const mine=mm=>{ const q=/(?:(\b[a-z]+)\s+)?\byou\s+(?:can\s+|may\s+|must\s+|then\s+)?(?:(?:make|succeed on|roll)\s+)?(?:an?\s+)?$/i.exec(t.slice(Math.max(0,mm.index-46),mm.index)); return !!q&&!/^(?:of|from|to|near|around|toward|towards|at|by|than|with|on)$/i.test(q[1]||'') };
+  if((m=/DC\s*(\d+)\s*(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s*(?:\([A-Za-z ]+\)\s*)?sav/i.exec(t))&&!mine(m)){ r.dc=+m[1]; r.sv=FMAB[m[2].toLowerCase()] }
   else if((m=/(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s+sav(?:ing throws?|es?)\s*\(DC\s*(\d+)\)/i.exec(t))){ r.sv=FMAB[m[1].toLowerCase()]; r.dc=+m[2] }
-  else if(them&&((m=/(?:must|has to|have to|makes?|make)\s+(?:succeed on\s+)?an?\s+(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s+sav/i.exec(t))||(m=/(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s+sav(?:ing throw|e)\s+(?:against your|or (?:be|take|have))/i.exec(t)))){ r.sv=FMAB[m[1].toLowerCase()]; if(/spell save DC/i.test(t)) r.dc='s' }
+  else if(them&&((m=/(?:must|has to|have to|makes?|make)\s+(?:succeed on\s+)?an?\s+(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s+sav/i.exec(t))||(m=/(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s+sav(?:ing throw|e)\s+(?:against your|or (?:be|take|have))/i.exec(t)))&&!mine(m)){ r.sv=FMAB[m[1].toLowerCase()]; if(/spell save DC/i.test(t)) r.dc='s' }
   if(r.sv&&own&&!them){ delete r.sv; delete r.dc }
   if(r.sv&&/half as much|half damage|\bor half\b|half on a succ/i.test(t)) r.h=1;
   // damage
@@ -195,8 +196,9 @@ function fmOne(t){ t=String(t||'').replace(/[\u2212\u2013]/g,'-').replace(/\s+/g
   if((P.length||r.f)&&!r.sv&&/\b(?:extra|additional|bonus)\b/i.test(t)&&/\bhits?\b|\bon a hit\b|damage rolls?\b/i.test(t)) r.r=1;
   if(/once (?:per|on each of your|each|a|during each of your) turns?\b/i.test(t)) r.o=1;
   // healing and temporary hit points
-  if((m=new RegExp('(?:regains?|restores?|heals?|recovers?)[^.]{0,70}?(?:hit points|HP)\\s+equal to\\s+('+DX+'|\\d+)','i').exec(t))||(m=new RegExp('(?:regains?|restores?|heals?|recovers?)\\s+(?:up to\\s+)?('+DX+'|\\d+)\\s+(?:hit points|HP)\\b','i').exec(t))){ if(!/temporary (?:hit points|HP)/i.test(m[0])) r.he=dn(m[1]) }
-  if((m=new RegExp('('+DX+'|\\+?\\d+)\\s+temporary\\s+(?:hit points|HP)','i').exec(t))||(m=new RegExp('temporary\\s+(?:hit points|HP)\\s+equal to\\s+('+DX+'|\\d+)','i').exec(t))) r.th=dn(m[1]).replace(/^\+/,'');
+  { const HV='(?:regain(?:s|ing)?|restor(?:es?|ing)|heal(?:s|ing)?|recover(?:s|ing)?)', TH='temp(?:orary)?\\.?\\s+(?:hit points|HP)';
+  if((m=new RegExp(HV+'[^.]{0,70}?(?:hit points|HP)\\s+equal to\\s+('+DX+'|\\d+)','i').exec(t))||(m=new RegExp(HV+'\\s+(?:up to\\s+|an?\\s+)?(?:extra\\s+|additional\\s+)?('+DX+'|\\d+)\\s+(?:hit points|HP)\\b','i').exec(t))){ if(!new RegExp(TH,'i').test(m[0])){ r.he=dn(m[1]); if(/^\d+$/.test(r.he)&&(+r.he>20||/\bpool\b|a total of|divided?|among/i.test(t))) r.hp=1 } }
+  if((m=new RegExp('('+DX+'|\\+?\\d+)\\s+'+TH,'i').exec(t))||(m=new RegExp(TH+'\\s+equal to\\s+('+DX+'|\\d+)','i').exec(t))) r.th=dn(m[1]).replace(/^\+/,'') }
   // where it reaches
   { const A=[], re=/(\d+)[- ](?:ft\.?|foot|feet)[- ]?\s*(cone|line|cube|sphere|radius|emanation|cylinder)/ig; while((m=re.exec(t))&&A.length<2) A.push(m[1]+'-ft '+m[2].toLowerCase()); if(A.length) r.ar=A.join(' or '); else if((m=/within (\d+) (?:ft\.?|feet) of (?:you|yourself)/i.exec(t))&&(r.sv||r.d)) r.ar='within '+m[1]+' ft' }
   if(/spell attack/i.test(t)&&(P.length||r.sv)) r.sa=1;
