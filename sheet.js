@@ -167,6 +167,56 @@ const SPECIES={
 function featsIn(fields){ const txt=Object.entries(fields||{}).filter(([k])=>/feat|trait|action|prof/i.test(k)).map(([,v])=>v).join('\n'); return Object.keys(FEATS).filter(n=>new RegExp('(^|[\\n*•=]\\s*)'+n.replace(/[-\\/^$*+?.()|[\]{}]/g,'\\$&')+'\\s*(•|\\n|:|\\(|\\[|$)','im').test(txt)) }
 // things on a sheet the program has no entry for yet (Dec 15): a species, class, subclass, feat, feature, option or spell.
 // "Known" means the program has a rule summary, a pre-set effect or its own code for it. CODED matches the DM page's WFEATS.
+// the numbers a sheet prints under each feature (Dec 27, new): dice, damage type, save and DC, healing, temporary hit points, area.
+// Names and numbers only. The wording stays on the player's own sheet.
+const FMTY='acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder';
+const FMAB={str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'};
+const FMCND=/\b(Blinded|Charmed|Deafened|Frightened|Grappled|Incapacitated|Paralyzed|Petrified|Poisoned|Prone|Restrained|Stunned|Unconscious)\b/;
+function fmOne(t){ t=String(t||'').replace(/[\u2212\u2013]/g,'-').replace(/\s+/g,' ').trim(); if(t.length<12) return null; const r={}, DX='\\d+d\\d+(?:\\s*[+-]\\s*\\d+)?', D='('+DX+')', dn=x=>String(x).replace(/\s+/g,''); let m;
+  // a save somebody else makes
+  const them=/\b(?:each|every|the|a|an|that|those|any)\s+(?:[a-z]+\s+)?(?:target|creature|enemy|undead|fiend|attacker)s?\b|\bcreatures? (?:of your choice|within|in)\b|\b(?:it|they) must\b/i.test(t), own=/\byou (?:can |must |may |to )?(?:make|succeed on|roll)\b[^.]{0,14}(?:Str|Dex|Con|Int|Wis|Cha)/i.test(t)||/\ballows you to make\b/i.test(t);
+  if((m=/DC\s*(\d+)\s*(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s*(?:\([A-Za-z ]+\)\s*)?sav/i.exec(t))){ r.dc=+m[1]; r.sv=FMAB[m[2].toLowerCase()] }
+  else if((m=/(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s+sav(?:ing throws?|es?)\s*\(DC\s*(\d+)\)/i.exec(t))){ r.sv=FMAB[m[1].toLowerCase()]; r.dc=+m[2] }
+  else if(them&&((m=/(?:must|has to|have to|makes?|make)\s+(?:succeed on\s+)?an?\s+(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s+sav/i.exec(t))||(m=/(Str|Dex|Con|Int|Wis|Cha)[a-z]*\.?\s+sav(?:ing throw|e)\s+(?:against your|or (?:be|take|have))/i.exec(t)))){ r.sv=FMAB[m[1].toLowerCase()]; if(/spell save DC/i.test(t)) r.dc='s' }
+  if(r.sv&&own&&!them){ delete r.sv; delete r.dc }
+  if(r.sv&&/half as much|half damage|\bor half\b|half on a succ/i.test(t)) r.h=1;
+  // damage
+  const P=[], reT=new RegExp(D+'\\s+(?:extra\\s+|additional\\s+|bonus\\s+)?((?:'+FMTY+')(?:(?:,\\s*(?:or\\s+)?|\\s+or\\s+)(?:'+FMTY+'))*)\\s+damage','ig');
+  while((m=reT.exec(t))&&P.length<3){ const ty=m[2].toLowerCase().split(/,\s*(?:or\s+)?|\s+or\s+/).filter(Boolean); P.push(ty.length>1?[dn(m[1]),ty[0],ty]:[dn(m[1]),ty[0]]) }
+  if(!P.length&&(m=new RegExp('('+FMTY+')\\s+damage\\s+equal to\\s+'+D,'i').exec(t))) P.push([dn(m[2]),m[1].toLowerCase()]);
+  if(!P.length&&(m=new RegExp('(?:extra|additional|bonus)\\s+'+D+'\\s+(?:of\\s+)?damage','i').exec(t))) P.push([dn(m[1]),'']);
+  if(!P.length&&(m=new RegExp('(?:deals?|dealing|takes?|taking|take|suffers?)\\s+(?:an?\\s+)?(?:extra\\s+|additional\\s+)?'+D+'\\s+damage','i').exec(t))) P.push([dn(m[1]),'']);
+  if(!P.length&&(m=new RegExp('damage\\s+equal to\\s+'+D,'i').exec(t))) P.push([dn(m[1]),'']);
+  if(!P.length&&(m=new RegExp('\\broll\\s+'+D,'i').exec(t))){ const q=new RegExp('('+FMTY+')\\s+damage\\s+equal to','i').exec(t); if(q) P.push([dn(m[1]),q[1].toLowerCase()]) }
+  if(P.length) r.d=P;
+  if(!P.length&&(m=/(?:extra|additional|bonus)\s+(\d+)\s+(?:[A-Za-z]+\s+)?damage/i.exec(t)||/\+\s?(\d+)\s+(?:bonus\s+)?to\s+(?:the\s+|your\s+)?(?:weapon\s+)?damage/i.exec(t))) r.f=+m[1];
+  if(P.length&&(m=new RegExp(D+'\\s*\\+\\s*your\\s+([A-Za-z. ]{3,28}?(?:modifier|level|Bonus))','i').exec(t))&&P[0][0]===dn(m[1])) r.p='your '+m[2].replace(/\s+/g,' ').trim();
+  // an add-on to a hit
+  if((P.length||r.f)&&!r.sv&&/\b(?:extra|additional|bonus)\b/i.test(t)&&/\bhits?\b|\bon a hit\b|damage rolls?\b/i.test(t)) r.r=1;
+  if(/once (?:per|on each of your|each|a|during each of your) turns?\b/i.test(t)) r.o=1;
+  // healing and temporary hit points
+  if((m=new RegExp('(?:regains?|restores?|heals?|recovers?)[^.]{0,70}?(?:hit points|HP)\\s+equal to\\s+('+DX+'|\\d+)','i').exec(t))||(m=new RegExp('(?:regains?|restores?|heals?|recovers?)\\s+(?:up to\\s+)?('+DX+'|\\d+)\\s+(?:hit points|HP)\\b','i').exec(t))){ if(!/temporary (?:hit points|HP)/i.test(m[0])) r.he=dn(m[1]) }
+  if((m=new RegExp('('+DX+'|\\+?\\d+)\\s+temporary\\s+(?:hit points|HP)','i').exec(t))||(m=new RegExp('temporary\\s+(?:hit points|HP)\\s+equal to\\s+('+DX+'|\\d+)','i').exec(t))) r.th=dn(m[1]).replace(/^\+/,'');
+  // where it reaches
+  { const A=[], re=/(\d+)[- ](?:ft\.?|foot|feet)[- ]?\s*(cone|line|cube|sphere|radius|emanation|cylinder)/ig; while((m=re.exec(t))&&A.length<2) A.push(m[1]+'-ft '+m[2].toLowerCase()); if(A.length) r.ar=A.join(' or '); else if((m=/within (\d+) (?:ft\.?|feet) of (?:you|yourself)/i.exec(t))&&(r.sv||r.d)) r.ar='within '+m[1]+' ft' }
+  if(/spell attack/i.test(t)&&(P.length||r.sv)) r.sa=1;
+  else if(/\bmake (?:a|an|one|another)\b[^.]{0,50}\b(?:attack|Unarmed Strike)\b/i.test(t)&&!/opportunity attack/i.test(t)){ r.at=1; if((m=/\b(bite|claw|tail|horn|hoo(?:f|ves)|talon|tusk|unarmed strike)/i.exec(t))) r.w=m[1].toLowerCase().slice(0,7).replace(/^hoo.*/,'hoo').replace(/^unarmed.*/,'unarmed') }
+  if(r.sv&&(m=FMCND.exec(t))) r.c=m[1];
+  return (r.sv||r.d||r.f||r.he||r.th)?r:null }
+function featMath(fields){ const txt=Object.entries(fields||{}).filter(([k])=>/^FeaturesTraits\d*$/i.test(k)).sort((a,b)=>(+((/\d+$/.exec(a[0])||[1])[0]))-(+((/\d+$/.exec(b[0])||[1])[0]))).map(([,v])=>v).join('\n'), items=[]; let cur=null, sub=null;
+  const USEL=/^(?:\d+\s*\/\s*(?:long|short) rest\b.*|\d+\s+(?:bonus action|action|reaction|minute|hour)s?\b.*|no action|special)$/i;
+  txt.split('\n').forEach(raw=>{ const line=raw.trim(); let m; if(!line) return;
+    if(/^===\s*.+?\s*===$/.test(line)){ cur=null; sub=null; return }
+    if((m=/^\*\s*(.+?)\s*(\u2022.*)?$/.exec(line))){ cur={n:m[1].trim().replace(/^\d+:\s*/,''),t:'',subs:[]}; sub=null; items.push(cur); return }
+    if(!cur) return;
+    if((m=/^\|\s*(.+)$/.exec(line))){ const body=m[1].trim(); if(USEL.test(body)||/^[^\u2022]{0,40}:\s*\d+\s+(?:Bonus Action|Action|Reaction)s?$/i.test(body)) return; sub={n:body.split('\u2022')[0].trim(),t:''}; cur.subs.push(sub); return }
+    (sub||cur).t+=' '+line });
+  const out=[], seen=new Set();
+  items.forEach(it=>{ const k=norm(bare(it.n)); if(!it.n||seen.has(k)||SKIP.test(bare(it.n))) return; const main=fmOne(it.t), SB=it.subs.map(s=>[s.n,fmOne(s.t)]).filter(x=>x[1]&&x[0]); let r=null;
+    if(!main&&SB.length===1){ r=SB[0][1]; r.as=SB[0][0].slice(0,40) } else if(main||SB.length){ r=main||{}; if(SB.length) r.op=SB.slice(0,8).map(([n,x])=>[n.slice(0,40),x]) }
+    if(!r) return; seen.add(k); out.push([it.n,r]) });
+  return out.slice(0,48) }
+
 const CODED=['Rage of the Wilds','Animal Speaker','Primal Knowledge','Danger Sense','Vitality of the Tree','Divine Fury','Warrior of the Gods','Dazzling Footwork','Beguiling Magic','Mantle of Inspiration','Cutting Words','Combat Inspiration','Disciple of Life','Preserve Life','Radiance of the Dawn','Warding Flare','Blessing of the Trickster','Invoke Duplicity','Guided Strike','War Priest','Land\u2019s Aid','Circle Forms','Wrath of the Sea','Star Map','Starry Form','Remarkable Athlete','War Bond','Psionic Power','Hand of Harm','Hand of Healing','Shadow Arts','Elemental Attunement','Sacred Weapon','Inspiring Smite','Peerless Athlete','Nature\u2019s Wrath','Vow of Enmity','Dreadful Strikes','Otherworldly Glamour','Dread Ambusher','Umbral Sight','Hunter\u2019s Prey','Horde Breaker','Mage Hand Legerdemain','Assassinate','Psychic Blades','Telepathic Speech','Restore Balance','Wild Magic Surge','Tides of Chaos','Steps of the Fey','Healing Light','Awakened Mind','Arcane Ward','Portent','Improved Illusions','Replicate Magic Item','Experimental Elixir','Arcane Armor','Armor Model','Eldritch Cannon','Battle Ready','Steel Defender','Adventurer\u2019s Atlas','Mapping Magic','Divine Smite','Blessed Strikes','Divine Strike','Potent Spellcasting','Agonizing Blast','Repelling Blast','Careful Spell','Distant Spell','Empowered Spell','Extended Spell','Heightened Spell','Quickened Spell','Seeking Spell','Subtle Spell','Transmuted Spell','Twinned Spell','Cunning Strike','Improved Cunning Strike','Devious Strikes','Combat Superiority','Battle Master','Superior Technique','Ambush','Bait and Switch','Brace','Commander\u2019s Strike','Commanding Presence','Disarming Attack','Distracting Strike','Evasive Footwork','Feinting Attack','Goading Attack','Grappling Strike','Lunging Attack','Maneuvering Attack','Menacing Attack','Parry','Precision Attack','Pushing Attack','Quick Toss','Rally','Riposte','Sweeping Attack','Tactical Assessment','Trip Attack','Steady Aim','Extra Attack','Two Extra Attacks','Three Extra Attacks','Thirsting Blade','Evasion','Uncanny Dodge','Great Weapon Fighting','Two-Weapon Fighting','Dueling','Archery','Defense','Thrown Weapon Fighting','Protection','Interception','Blind Fighting','Unarmed Fighting','Savage Attacker','Great Weapon Master','Dual Wielder','Polearm Master','Sharpshooter','Crossbow Expert','Tavern Brawler','Charger','Martial Adept','Sentinel','Crusher','Piercer','Slasher','Improved Critical','Superior Critical','Frenzy','Reckless Attack','Brutal Strike','Potent Cantrip','Open Hand Technique','Deflect Missiles','Deflect Attacks','Stunning Strike','Weapon Mastery','Sneak Attack','Colossus Slayer','Fey Touched','Magic Initiate','Hunter\u2019s Mark','Rage','Relentless Rage','Persistent Rage','Feral Instinct','Mindless Rage','Retaliation','Indomitable Might','Improved Brutal Strike','Boon of Irresistible Offense','Boon of Combat Prowess','Boon of Spell Recall','Grappler','Foe Slayer','Sculpt Spells','Empowered Evocation','Overchannel','Spell Mastery','Signature Spells','Elemental Adept','Unsettling Words','Infectious Inspiration','Silver Tongue','Unfailing Inspiration','Superior Inspiration','Universal Speech','Ranger\u2019s Companion','Primal Companion','Bestial Fury','Exceptional Training','Share Spells','Vanish','Intimidating Presence','Instinctive Pounce','Monster Grimoire','Studied Response','Expert Strike','Improved Monster Grimoire','Knowledgeable Defense','Lair Sense','Slayer\u2019s Aid','Grave Strike','Close Quarters','True Grit','Terrorize the Terrors','Controlled Footwork','Transmuting Metabolism','Gnawing Hunger','Arcane Interference','Mage Hunter','Trapper Gadgets','Agile Response','Ambusher\u2019s Advantage','Countercharm','Dark One\u2019s Blessing','Blessed Healer','Supreme Healing','Hunter\u2019s Lore','Overwhelming Strike'];
 // subclasses the code handles by name (Dec 15)
 const HANDLED=['Beast Master'];
@@ -337,5 +387,5 @@ function gearOf(name){ const s=String(name||''); return AROUND.find(a=>a.n===s)|
 // squeeze a long string for the relay (a sheet is five times smaller this way), and open it again
 async function pack(str){ if(typeof CompressionStream==='undefined') return null; const buf=new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let bin=''; for(let i=0;i<buf.length;i+=8192) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192)); return btoa(bin) }
 async function unpack(b64){ const bin=atob(b64), buf=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) buf[i]=bin.charCodeAt(i); return await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text() }
-window.FlareSheet={parse,stats,tableSlots,checks,weapons,putFile,getFile,delFile,FEATS,SPECIES,featsIn,featAll,CODED,unknowns,unkSig,unkText,textPdf,savePdf,reportBlocks,pack,unpack,GEAR,gearOf,DCLAD,IMPROV,AROUND};
+window.FlareSheet={parse,stats,tableSlots,checks,weapons,putFile,getFile,delFile,FEATS,SPECIES,featsIn,featAll,featMath,fmOne,CODED,unknowns,unkSig,unkText,textPdf,savePdf,reportBlocks,pack,unpack,GEAR,gearOf,DCLAD,IMPROV,AROUND};
 })();
