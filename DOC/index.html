@@ -79,6 +79,40 @@ html.mob table.itab tr{display:grid;grid-template-columns:4.6em minmax(0,1fr) au
 html.mob table.itab td{border:0;padding:.05em .1em;min-width:0}html.mob table.itab td:nth-child(n+4),html.mob table.itab td[colspan]{grid-column:1/-1}
 html.mob table.itab td:nth-child(3):not([colspan])::before{content:'AC ';color:#6b5d4a;font-size:.85em;font-weight:normal}html.mob table.itab td:empty{display:none}
 html.mob table.itab td:nth-child(2):not([colspan]){font-size:1.05em}
+body.sesson main{margin:0 auto!important;max-width:1720px;padding:12px}
+body.sesson :is(#rail,#dmtrack,#whatnow,#jumpbar,#encb){display:none!important}
+body.sesson #sessdesk .sdgrid{grid-template-columns:minmax(194px,20%) minmax(0,1fr) minmax(194px,20%);gap:12px}
+#sessdesk .sdscene,#sessdesk .sdright{min-width:0}
+#sessdesk .sdright p{overflow-wrap:anywhere}
+#sessdesk #liveInit{overflow-wrap:anywhere}
+#sessdesk #liveInit .card{margin:.5em 0;padding:.65em}
+#liveInit summary{cursor:pointer;font-weight:600;padding:.45em}
+#liveInit .turntable,#liveInit .turntable tbody{display:block;width:100%;min-width:0}
+#liveInit .turntable thead{display:none}
+#liveInit .turntable tbody>tr{display:flex;align-items:center;flex-wrap:wrap;border-bottom:1px solid #ded2bc;padding:.35em;gap:.25em}
+#liveInit .turntable tbody>tr>td{display:block;border:none;padding:.15em;max-width:100%}
+#liveInit .turntable td[colspan="6"]{flex:1;min-width:14em}
+#liveInit .turntable td:nth-child(3):before{content:"AC "}
+#liveInit .turntable td:nth-child(4):before{content:"HP "}
+#liveInit .turntable td:nth-child(n+5){display:none}
+#liveInit .turntable tr.expanded td:nth-child(n+5){display:block}
+#liveInit .turntable td:nth-child(2){flex:1}
+#liveInit .turntable td input{min-height:30px}
+#liveInit .turntable td label{font-size:.95em}
+#liveInit .turntable td small{display:block;line-height:1.35;font-weight:400}
+#liveInit .turntable tr:not(.expanded) td:nth-child(4)>div{display:none}
+#sessdesk .sdtop>details{position:relative}
+#sessdesk .sdtop>details .sdmore{position:absolute;right:0;top:1.5em;background:#173838;min-width:210px;z-index:15;padding:.8em;border-radius:8px}
+#sessdesk .sdtop summary{cursor:pointer}
+#sessdesk textarea{box-sizing:border-box;border:1px solid #b4c3bc;border-radius:6px;padding:.55em;background:white;color:#173838}
+@media(max-width:960px){body.sesson #sessdesk .sdgrid{grid-template-columns:1fr}#sessdesk .sdscene{order:-1}}
+.route7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.45em}
+.route7 label{min-width:0;color:#536760;font-size:.9em}
+#sessdesk .sdtop button{font-size:.92em}
+#sessdesk .sdtop .sdsv{font-size:.78em}
+@media(max-width:650px){.route7{grid-template-columns:repeat(4,minmax(0,1fr))}}
+body.sesson #rprunchip{bottom:4px!important;left:auto!important;right:8px!important;transform:none!important;max-width:245px;font-size:.84em}
+body.sesson #dmpops{top:6px!important;right:6px!important;left:auto!important;transform:none!important;max-width:min(420px,94vw)}
 </style><script src="../sheet.js"></script></head><body>
 <div id="lock"><h1>Table book</h1><p class="muted">Enter the passcode.</p>
 <form id="f"><input type="password" id="pw" autocomplete="current-password" aria-label="Passcode" autofocus>
@@ -88,7 +122,7 @@ html.mob table.itab td:nth-child(2):not([colspan]){font-size:1.05em}
 <script>
 'use strict';
 // a small label on the tab bar that says which version this page is
-(function(){ var L='v242 · 31 Dec'; if(/^__/.test(L)) return; var put=function(){ try{ var n=document.getElementById('nav'); if(!n||!n.children.length||document.getElementById('verlab')) return; var s=document.createElement('span'); s.id='verlab'; s.className='noprint'; s.title='The version of this page. If a newer one has been announced, reload the page.'; s.style.cssText='align-self:center;font-size:.72em;color:#e9dfc8;opacity:.8;padding:0 .5em;white-space:nowrap'; s.textContent=L; var kid=null; for(var i=0;i<n.children.length;i++){ var c=n.children[i]; if(c.tagName==='INPUT'||(c.querySelector&&c.querySelector('input'))){ kid=c; break } } n.insertBefore(s,kid) }catch(e){} }; setInterval(put,1500) })();
+(function(){ var L='v243 · 31 Dec'; if(/^__/.test(L)) return; var put=function(){ try{ var n=document.getElementById('nav'); if(!n||!n.children.length||document.getElementById('verlab')) return; var s=document.createElement('span'); s.id='verlab'; s.className='noprint'; s.title='The version of this page. If a newer one has been announced, reload the page.'; s.style.cssText='align-self:center;font-size:.72em;color:#e9dfc8;opacity:.8;padding:0 .5em;white-space:nowrap'; s.textContent=L; var kid=null; for(var i=0;i<n.children.length;i++){ var c=n.children[i]; if(c.tagName==='INPUT'||(c.querySelector&&c.querySelector('input'))){ kid=c; break } } n.insertBefore(s,kid) }catch(e){} }; setInterval(put,1500) })();
 
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -121,7 +155,7 @@ async function openBook(keys){
   if(!navigator.serviceWorker.controller){ if(!sessionStorage.getItem('flare.swretry')){ sessionStorage.setItem('flare.swretry','1'); location.reload(); await new Promise(()=>{}) } throw new Error('The page was opened with a hard refresh. Press F5 (a normal reload) or close this tab and open the site again.') }
   sessionStorage.removeItem('flare.swretry');
   const r=await fetch('shell.json',{cache:'no-store'}); if(!r.ok) throw new Error('Could not load the campaign data ('+r.status+'). Press F5 (a normal reload) and try again.');
-  D=await r.json(); try{ standCards() }catch(e){} listenUp(); if((S.alerts||[]).length) setTimeout(showAlerts,300); $('#lock').hidden=true; $('#app').hidden=false; buildNav(); syncPlanner(); { let last=''; try{ last=localStorage.getItem('flare.dm.tab')||'' }catch(e){} show('planner'); if(last&&last!=='planner'&&TABS.some(x=>x[0]===last)){ try{ show(last); const y=+localStorage.getItem('flare.dm.y')||0; if(y) setTimeout(()=>{ try{ if(window.CURTAB===last) scrollTo(0,y) }catch(e){} },700) }catch(e){} } }
+  D=await r.json(); try{ standCards() }catch(e){} listenUp(); if((S.alerts||[]).length) setTimeout(showAlerts,300); $('#lock').hidden=true; $('#app').hidden=false; buildNav(); syncPlanner(); { let last=''; try{ last=localStorage.getItem('flare.dm.tab')||'' }catch(e){} show(S.desk?'session':'planner'); if(!S.desk&&last&&last!=='planner'&&TABS.some(x=>x[0]===last)){ try{ show(last); const y=+localStorage.getItem('flare.dm.y')||0; if(y) setTimeout(()=>{ try{ if(window.CURTAB===last) scrollTo(0,y) }catch(e){} },700) }catch(e){} } }
   addEventListener('beforeunload',()=>{ try{ localStorage.setItem('flare.dm.y',String(Math.round(scrollY||0))) }catch(e){} }); try{ sndLoad() }catch(e){}
 }
 $('#f').addEventListener('submit',async e=>{e.preventDefault();$('#msg').textContent='Opening…';
@@ -2681,6 +2715,202 @@ function rpSailHtml(){ const dy=(S.cal||{}).day, done=((S.cal||{}).enc)||{}, RPL
    +'<div style="display:flex;gap:.5em;flex-wrap:wrap;margin-top:.6em"><button data-sailgo="1">Sail: put the party aboard \u25b6</button><button class="alt" data-sailno="1">Not yet</button></div>' }
 function rpSailOpen(){ const box=actModal(rpSailHtml()); box.addEventListener('click',ev=>{ const g=ev.target.closest&&ev.target.closest('[data-sailgo],[data-sailno]'); if(!g) return; box.remove(); if(g.dataset.sailgo){ const re=()=>{ try{ if(window.CURTAB==='tonight') vTonight() }catch(e){} try{ nowDraw(true) }catch(e){} try{ whatNow(true) }catch(e){} }; logEv('Sailing checklist read: the party goes aboard'); stageGo('voyage',{sure:1,why:'Sailing checklist',then:re,no:re}) } }) }
 // ===== v226 (30 Dec 2026): the Session desk, first step =====
+let deskStage='',deskPick='';
+const prepFields={day:'Day',place:'Location',read:'Read aloud',art:'Picture or handout reference',cast:'Cast, figures and terrain',goal:'Objectives · one checkbox per line',checks:'Checks and DCs',hazard:'Pressure on the task turn',reward:'Outcomes, search and rewards',after:'Follow-up'};
+function draft(id){return (S.sessionPrep||={})[id]||=( {})}
+function deskMenu(){
+ return ['Setup','Timeline','Play','Recap'].map((s,i)=>`<button data-stage="${s}" style="${deskStage===s?'background:#ffe2a0;color:#173838':''}">${i+1} · ${s}</button>`).join('')+
+ '<details><summary>Tools</summary><div class="sdmore">'+[['tonight','Campaign controls'],['plan3','Route & miniatures'],['planner','Encounter builder'],['night','Files & co-DM'],['init','Initiative & XP'],['sheets','Characters']].map(([k,v])=>`<button data-now="tab:${k}">${v}</button>`).join('')+'</div></details>'
+}
+function deskCenter(L,pv,o,h){
+ const live=S.init?.on, setup=S.sessionSetup||{}, pending=Object.values(S.guse||{}).filter(u=>u&&!u.done&&u.enc);
+ const next=(s,l)=>`<button class="sdch pri" data-stage="${s}">${l} →</button>`;
+ const field=(k,label,v)=>`<label style="display:block;margin:.65em 0">${label}<textarea rows="${['day','place','art'].includes(k)?1:2}" style="display:block;width:100%" data-prep="${k}">${esc(v||'')}</textarea></label>`;
+ if(window.SESSFORM)return sessSceneForm(S.unfinished?.[window.SESSFORM]||(window.SESSFORM===1?null:S.deskScenes?.find(c=>c.id===window.SESSFORM)));
+ if(pv)return sessPreview(pv,o)+`<div class="sdbody"><button class="sdch pri" data-prepare="${esc(pv.id)}">Prepare this scene →</button></div>`;
+ if(deskStage==='Setup')return `<div class="sdbody"><span class="sdlab">Before play</span><h3>Who’s here tonight?</h3>
+ ${S.party.map((p,i)=>`<label style="display:block;padding:.45em"><input type="checkbox" data-att="${i}" ${(setup.people?.[p.name]??(p.on!==false))?'checked':''}> ${esc(p.name)}</label>`).join('')||'<button data-now="tab:sheets">Add characters</button>'}
+ ${field('place','Planned starting location',setup.place??S.loc)}${field('day','Planned day',setup.day??S.cal?.day)}
+ <p>Location and day stay in the draft until you apply them.</p>
+ <details><summary>Apply starting details to the campaign</summary><p>This changes attendance, day and location. Leave closed to keep planning.</p><button data-applystart>Apply setup</button></details><h3>Last recap</h3><p>${esc(S.recaps?.at(-1)?.text||'No recap saved yet.')}</p>
+ ${next('Timeline','Build the evening')}</div>`;
+ if(deskStage==='Recap')return `<div class="sdbody"><h3>Wrap up tonight</h3>${live?next('Play','Resume unfinished encounter'):''}
+ <p>${L.filter(x=>x.done).map(x=>esc(x.title)).join(' · ')||'No completed scenes yet'}</p>
+ <p>Deferred · ${L.filter(x=>x.def).map(x=>esc(x.title)).join(', ')||'None'}</p>
+ <button data-now="tab:init">Search and XP</button> <button data-now="tab:night">Night file</button>
+ ${field('recap','Recap and next session reminders',S.recapDraft)}
+ <button class="sdch pri" data-recap>Save recap and keep campaign time</button>${(S.recaps||[]).slice(-3).reverse().map(r=>'<p>'+esc(r.text)+'</p>').join('')}</div>`;
+ if(deskStage==='Timeline'){
+ const x=L.find(x=>x.id===deskPick)||L.find(x=>!x.done&&!x.def);
+ deskPick=x?.id||'';
+ const p=S.sessionPrep?.[deskPick]||{};
+ return `<div class="sdbody"><div class="sdlab">Draft · no movement or sends</div><h3>Route</h3>
+ <div class="route7">${Array.from({length:7},(_,i)=>`<label>${i+1} <select data-stop="${i}" style="width:100%"><option></option>${Object.keys(HEXPOS).sort().map(k=>`<option ${S.p3?.go?.[i]===k?'selected':''}>${k}</option>`).join('')}</select></label>`).join('')}</div>
+ <div class="sdmore"><button data-now="tab:plan3">Route details</button><button data-now="tab:planner">Advanced builder</button>${deskImport()}<button data-sdadd="1">+ Custom scene</button></div>
+ <select style="width:100%" id="libraryScene"><option value="">Add an authored scene…</option>${rpAll().map(e=>`<option value="${esc(e.id)}">${esc(e.title)}</option>`).join('')}</select>
+ ${next('Play',live?'Resume Initiative':'Review and start')}
+ ${x?`<div class="sdlab">Prepare scene · ${esc(sessHM(sessMin(x)))}</div><h3>${esc(x.title)}</h3>
+ <div class="sdmore"><button class="alt small" data-sdmin="${esc(x.id)}">Set minutes</button>${x.c?'<button class="alt small" data-sdcedit="'+esc(x.id)+'">Edit title and notes</button>':''}</div>${Object.entries(prepFields).map(([k,l])=>(k==="cast"?castEditor(x,p):"")+field(k,l,p[k]??(k==='read'?x.c?.ra||x.G?.ra||x.e?.ra||plannedCast(x).set?.ra:k==='place'?x.e?.sub||x.G?.at||plannedCast(x).e?.sub||setup.place||S.loc:k==='day'?setup.day??S.cal?.day:''))).join('')}`:'Choose a scene to prepare.'}</div>`
+ }
+ if(live)return '<div class="sdbody">'+deskLiveNotes()+pending.map((u,i)=>scRow(u,i)).join('')+'<div id="liveInit" style="overflow:auto"></div></div>';
+ if(S.rpRun?.on){
+  const scene=scOf();
+  if(scene)return '<div class="sdbody"><h3>'+esc(scene.title)+'</h3><button class="sdch pri" data-resumeenc>Resume in Initiative</button></div>'+h
+ }
+ const x=L.find(x=>!x.def&&!x.done),p=S.sessionPrep?.[x?.id]||{};
+ return (x?`<div class="sdbody"><div class="sdlab">Next on the timeline · ${esc(p.place||S.loc)}</div><h3>${esc(x.title)}</h3><blockquote class="sdsay">${esc(p.read??x.c?.ra??x.G?.ra??x.e?.ra??'')}</blockquote>
+ <details><summary>DM notes</summary>${Object.keys(prepFields).filter(k=>p[k]?.trim()).map(k=>'<p><b>'+prepFields[k]+'</b> '+esc(p[k])+'</p>').join('')}${esc(x.c?.notes||'')}</details>
+ <button class="sdch pri" data-launch="${esc(x.id)}">${x.src==='voyage'?'Open Voyage':'Start in Initiative'} →</button>
+ <button class="alt" data-finish="${esc(x.id)}">Complete without turns</button></div>`:'')+(x?'<details><summary>Campaign actions at the current location</summary>'+h+'</details>':h)
+}
+function openDeskScene(x){
+ if(!x||S.init?.on)return;
+ if(x.src==='voyage'){show('voyage');return}
+ const p=S.sessionPrep?.[x.id]||{},e=rpAll().find(e=>e.id===x.c?.source||e.id===x.e?.id||e.sub&&e.sub===x.G?.at);
+ if((x.G&&x.G.at!==S.loc)||(e?.isl&&e.sub!==S.loc))return alertDM('Move to '+(e?.sub||x.G.at)+' using Campaign controls first.');
+ if(e&&S.rpRun?.on&&S.rpRun.enc!==e.id)return alertDM('Finish the active phone scene first.');
+ if(x.src==='plan'&&x.e.kind==='combat'&&!x.e.mons?.length)return alertDM('Add foes in the encounter builder first.');
+ S.party.forEach(q=>q.on=S.sessionSetup?.people?.[q.name]??(q.on!==false));
+ if(x.src==='plan'&&x.e.kind==='combat'){window.deskExtra=buildDeskGroups(x,p);try{runPlanned(x.i,true)}finally{delete window.deskExtra}if(S.init?.on)wnUse(x.i)}
+ 
+ else {
+ S.last={loc:S.loc,key:e?.id||x.id,title:x.title,ra:p.read||x.c?.ra||plannedCast(x).set?.ra||'',total:0,fixed:true,row:{cat:x.title},groups:buildDeskGroups(x,p)};
+ initStart(true)
+ }
+ const I=S.init;if(!I?.on)return;if(p.read?.trim())I.ra=p.read;
+ I.deskId=x.id;
+ if(e){taskScene(I,e);if(S.rpRun?.enc===e.id&&S.rpRun.on)I.resumeFrom=Math.max(1,+S.rpRun.round||1);if(e.run&&!S.rpRun?.on)rpRunSet(e.id,true)}
+ const labels=(p.goal||'').split(/\n/).map(v=>v.trim()).filter(Boolean);
+ if(labels.length||(!I.tasks?.length&&!I.list.some(a=>a.k==='foe')))taskAdd(I,x.title,labels.length?labels:['Resolved'],{pressure:p.hazard,note:p.checks});
+ save();pubInit();show('session')
+}
+document.addEventListener('input',ev=>{
+ const b=ev.target,d=b.dataset;if(!b.closest('#sessdesk'))return;
+ const s=S.sessionSetup||={};
+ if(d.f&&window.SESSFORM){const form=b.closest('[data-sdform]');(S.unfinished||={})[window.SESSFORM]={id:form.dataset.sdform,...Object.fromEntries([...form.querySelectorAll('[data-f]')].map(f=>[f.dataset.f,f.value]))}}
+ else if(d.att!=null)(s.people||={})[S.party[+d.att].name]=b.checked;
+ else if(d.stop!=null)p3().go[+d.stop]=b.value;
+ else if(d.prep==='recap')S.recapDraft=b.value;
+ else if(d.prep)(deskStage==='Setup'?s:draft(deskPick))[d.prep]=b.value;
+ else if(b.id==='libraryScene'&&b.value){const e=rpAll().find(e=>e.id===b.value);deskPick=sessPlan().find(x=>x.G?.sp===e.id||x.e?.id===e.id)?.id||'lib-'+e.id;if(!deskPick.startsWith('lib-')){sessDraw(true);return}if(!S.deskScenes?.some(c=>c.id===deskPick))(S.deskScenes||=[]).push({id:deskPick,title:e.title,source:e.id,min:30,ra:Array.isArray(e.ra)?e.ra[0]?.[1]:e.ra});sessDraw(true)}
+ else return;
+ store.set(SKEY,S)
+});
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('#sessdesk button');if(!b)return;const d=b.dataset;
+ if(d.applystart!=null){
+  if(S.init?.on||S.rpRun?.on)return alertDM('Finish the open encounter before changing campaign setup.');
+  const s=S.sessionSetup||{},loc=String(s.place??S.loc).trim(),day=Number(s.day??S.cal?.day);
+  if(!Number.isInteger(day)||day< -27||day>336)return alertDM('Enter a campaign day from −27 to 336.');
+  if(loc!==S.loc&&!(D.subx||{})[loc]&&!Object.hasOwn(OFFMAP,loc))return alertDM('Choose this location through Campaign controls.');
+  if(!confirm('Apply attendance and set the campaign to '+loc+', day '+day+'?'))return;
+  S.party.forEach(q=>q.on=s.people?.[q.name]??(q.on!==false));
+  if(day!==S.cal?.day)calSet(day,'Session setup');
+  if(loc!==S.loc)setLoc(loc,'Session setup');
+  save();deskStage='Timeline'
+ }
+ else if(d.stage||d.prepare){deskStage=d.stage||'Timeline';deskPick=d.prepare||deskPick;window.SESSPV=null;window.SESSFORM=0}
+ else if(d.resumeenc!=null){
+  const e=scOf();if(!e||S.init?.on)return;
+  openDeskScene(sessPlan().find(x=>x.c?.source===e.id||x.e?.id===e.id)||{id:'r'+e.id,src:'rp',e,title:e.title})
+  return
+ }
+ else if(d.launch)return openDeskScene(sessPlan().find(x=>x.id===d.launch));
+ else if(d.finish){(S.deskDone||={})[d.finish]=true;save()}
+ else if(d.recap!=null&&S.recapDraft?.trim()){(S.recaps||=[]).push({text:S.recapDraft,at:Date.now()});S.recapDraft='';S.sessionSetup={};save()}
+ else return;
+ sessDraw(true)
+});
+function arrangeLive(){
+ const host=$('#liveInit');if(!host)return;
+ const turn=$('#inext')?.closest('.card'),start=$('#igo')?.closest('.card');
+ if(!turn)return;
+ const head=document.createElement('div');
+ head.className='livehead';
+ head.innerHTML='<div class="sdlab">Initiative · '+esc(S.init.title||'Encounter')+'</div>';
+ const table=turn.querySelector('table');
+ for(const td of table?.querySelectorAll('td[colspan="7"]')||[]){
+  if(td.querySelector('button')&&activeList()[S.init.turn]?.k!=='foe'){
+   const fold=document.createElement('details');fold.innerHTML='<summary>Foe actions and inventory</summary>';while(td.firstChild)fold.append(td.firstChild);td.append(fold)
+  }
+ }
+ if(table){table.classList.add("turntable");for(const input of table.querySelectorAll("[data-ii]")){const tr=input.closest("tr"),b=document.createElement("button");b.className="alt small";b.textContent="Actions";b.onclick=()=>tr.classList.toggle("expanded");tr.cells[1].append(" ",b)}}
+ const controls=document.createElement('details');controls.innerHTML='<summary>Foes, effects, spells and encounter tools</summary>';
+ for(const el of [...host.children]){
+  if(el===turn||el===start||el.querySelector('#newtask,#iend,#cpass,#dfin,#dsroll,#falluse')||el.querySelector('.warn')||el.matches('[role=alert]'))continue;
+  if(!el.querySelector('button,input,select')&&!el.matches('details,form'))continue;
+  controls.append(el)
+ }
+ host.prepend(turn);if(start)host.prepend(start);host.prepend(head);
+ turn.after(controls);
+ const form=$('#newtask')?.closest('details');if(form)controls.before(form);
+ const add=$('#iadd');if(add){const d=document.createElement('details');d.innerHTML='<summary>Add a creature or patrol</summary>';add.before(d);if(add.nextElementSibling)d.append(add.nextElementSibling);d.prepend(add);d.firstElementChild.before(d.querySelector('summary'))}
+}
+function deskPending(){
+ try{return attnList().map((e,i)=>'<p>'+esc(e.t)+' '+e.b.map((b,j)=>'<button class="small alt" data-deskatt="'+i+'|'+j+'">'+esc(b[0]||'Review')+'</button>').join('')+'</p>').join('')}catch{return ''}
+}
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-deskatt]');if(!b)return;
+ const [i,j]=b.dataset.deskatt.split('|');attnList()[i]?.b[j]?.[1]()
+});
+function plannedCast(x){
+ const e=rpAll().find(v=>v.id===(x.c?.source||x.e?.id)||v.sub&&v.sub===x.G?.at);
+ const set=x.G||(e?.isl&&D.sets?.[e.sub]);
+ return {e,set,rows:(set?.f||[]).map((f,i)=>({name:f[0],n:f[1],ally:f[2]==='Ally',enabled:!!f[3],wave:f[4]>1?f[4]:0,hp:f[5]||undefined,ac:f[6]||undefined,i}))}
+}
+function castEditor(x,p){
+ const {e,set,rows}=plannedCast(x);
+ const names=[...new Set([...Object.keys(D.creatures||{}),...Object.keys(D.cards||{})])].sort();
+ const source=rows.map(r=>`<label style="display:block"><input type="checkbox" data-usecast="${r.i}" ${(p.include?.[r.i]??r.enabled)?'checked':''}> ${e?.id==='SP-04'&&r.i===0?'6 Large bases × 10 boars · 60 total':r.n+' × '+esc(r.name)} · ${r.ally?'Ally':'Round '+(r.wave||1)}</label>`).join('');
+ const foes=(p.foes||[]).map((r,i)=>`<p>${e?.id==='SP-04'&&r.i===0?'6 Large bases × 10 boars · 60 total':r.n+' × '+esc(r.name)} · Round ${r.wave||1} <button class="alt small" data-dropcast="${i}">Remove</button></p>`).join('');
+ const native=(e?.track||[]).map(c=>`<p>${esc(c[0])} · ${c[1]} <small>${esc(c[3])}</small></p>`).join('');
+ return `<div class="sdcard"><div class="sdlab">Encounter</div>${native}${source}${foes}
+ <div class="row"><input id="deskMonster" placeholder="Find creature" list="deskBestiary"><datalist id="deskBestiary">${names.map(n=>'<option value="'+esc(n)+'">').join('')}</datalist>
+ <label>Count <input id="deskQty" type="number" value="1" min="1" max="50" style="width:4em"></label>
+ <label>Round <input id="deskWave" type="number" value="1" min="1" max="99" style="width:4em"></label><button data-pluscast>Add</button></div>
+ ${e?.goal?'<p>'+esc(e.goal)+'</p>':''}</div>`
+}
+function buildDeskGroups(x,p){
+ const {rows}=plannedCast(x);
+ return rows.filter(r=>p.include?.[r.i]??r.enabled).concat(p.foes||[]).map(({enabled,i,...r})=>({...r,name:creKey(r.name)}))
+}
+document.addEventListener('change',ev=>{
+ const i=ev.target.dataset.usecast;if(i==null)return;
+ (draft(deskPick).include||={})[i]=ev.target.checked;store.set(SKEY,S)
+});
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-pluscast],[data-dropcast]');if(!b)return;
+ const f=draft(deskPick).foes||=[];
+ if(b.dataset.dropcast!=null)f.splice(+b.dataset.dropcast,1);
+ else{
+  const name=$('#deskMonster').value.trim();if(!(Object.hasOwn(D.cards||{},name)||Object.hasOwn(D.creatures||{},name)))return alertDM('Choose a creature from the list.');
+  const n=Math.min(50,Math.max(1,Math.floor(+$('#deskQty').value))),w=Math.min(99,Math.max(1,Math.floor(+$('#deskWave').value)));
+  f.push({name,n,wave:w>1?w:0})
+ }
+ store.set(SKEY,S);sessDraw(true)
+});
+function deskImport(){
+ const d=S.builderDraft;
+ return d?.enc?.length?'<button data-importday>Use '+d.enc.length+' prepared encounters from builder</button>':''
+}
+document.addEventListener('click',ev=>{
+ if(!ev.target.closest('[data-importday]')||!S.builderDraft)return;
+ const list=S.deskScenes||=[];
+ S.builderDraft.enc.forEach((e,i)=>{
+  const id='build-'+S.builderDraft.abs+'-'+narHash(JSON.stringify(e))+'-'+S.builderDraft.enc.slice(0,i).filter(v=>JSON.stringify(v)===JSON.stringify(e)).length;
+  if(list.some(v=>v.id===id))return;
+  list.push({id,title:e.title||e.beat||e.nct||'Encounter',min:30,ra:e.ra||'',notes:e.notes||''});
+  const p=draft(id);p.day=S.builderDraft.date;p.place=S.builderDraft.hex;
+  p.foes=(e.mons||[]).map(m=>({...m,wave:m.round>1?m.round:0}));deskPick=id
+ });
+ delete S.builderDraft;store.set(SKEY,S);sessDraw(true)
+})
+function deskLiveNotes(){
+ const p=S.sessionPrep?.[S.init?.deskId]||{};
+ const lines=['read','art','cast','checks','hazard','reward','after'].filter(k=>p[k]?.trim());
+ return lines.length?'<details><summary>Scene notes and consequences</summary>'+lines.map(k=>'<p><b>'+prepFields[k]+'</b> '+esc(p[k])+'</p>').join('')+'</details>':''
+}
+// Task participants exist only in turn order. I.list remains the creature registry.
 function taskAdd(I,n,labels,extra={}){
  const tasks=I.tasks ||= [], before=activeList()[I.turn];
  const t={id:'task-'+(tasks.length+1),k:'task',n,init:10,labels,checks:[],seen:{},...extra};
@@ -2768,30 +2998,24 @@ function publicOrder(order){
 }
 function boarsLeft(x){return Math.max(0,Math.min(10,Math.ceil(x.hp/x.boarHP)))}
 function herdLabel(x){return x.boarHP?' · Large · '+boarsLeft(x)+'/10 boars':''}
-function isHerd(L,g){ return false }   // v240: hordes are switched off. The candidate's rule was: the dire boars of the stampede at TS-04-01.
-function sessNav(){ try{ if(S.desk==null){ S.desk=1; try{ save() }catch(e){} } const nav=$('#nav'); if(!nav) return; let b=nav.querySelector('[data-t="session"]'); if(S.desk){ if(!b){ b=document.createElement('button'); b.dataset.t='session'; b.textContent='Session'; nav.insertBefore(b,nav.querySelector('[data-t="tonight"]')||nav.firstChild) } } else if(b) b.remove() }catch(e){} }
+// v243 (Michael, 31 Dec): the stampede is 60 boars as six hordes of ten. Each dire boar of the stampede at TS-04-01 is one horde.
+function isHerd(L,g){return (L.key==='SP-04'||L.ekey==='g:TS-04-01'||L.loc==='TS-04-01'&&/stampede/i.test(L.title||''))&&/^(boar,? dire|dire boar|giant boar)$/i.test(g.name)}
+function sessNav(){ if(!S.sessionVersion){ S.sessionVersion=1; S.desk=1; try{ save() }catch(e){} } try{ if(S.desk==null){ S.desk=1; try{ save() }catch(e){} } const nav=$('#nav'); if(!nav) return; nav.querySelectorAll('[data-t="plan3"],[data-t="planner"],[data-t="tonight"]').forEach(b=>b.hidden=!!S.desk);let b=nav.querySelector('[data-t="session"]'); if(S.desk){ if(!b){ b=document.createElement('button'); b.dataset.t='session'; b.textContent='Session'; nav.insertBefore(b,nav.querySelector('[data-t="tonight"]')||nav.firstChild) } } else if(b) b.remove() }catch(e){} }
 // the evening's list, read from what the Planner, Regalport and the voyage already hold. It writes nothing.
 function sessPlan(){ const L=[], loc=String(S.loc||'');
   try{
     if(/^SEA/.test(loc)){ const cd=+((S.city||{}).day)||1; for(let dd=1;dd<=7;dd++){ const st=(S.voyEv||{})[dd]; L.push({id:'v'+dd,kind:'Voyage \u00b7 day '+dd,title:voyTitle(dd),done:st==='done',now:cd===dd&&st!=='done',src:'voyage',d:dd}) } }
     else if(!/^TS/.test(loc)){ const sg=rpSuggest(), done=(S.cal||{}).enc||{}, cur=(S.rpRun&&S.rpRun.on)?S.rpRun.enc:''; (D.rp||[]).slice().sort((a,b)=>(((a.plan||{}).sess||9)-((b.plan||{}).sess||9))).forEach(e=>{ const g=sg[e.id]||{}; if(!done[e.id]&&!g.sug&&cur!==e.id) return; L.push({id:'r'+e.id,kind:'Regalport'+(e.lvl?' \u00b7 level '+e.lvl:''),title:e.title,done:!!done[e.id],now:cur===e.id,src:'rp',e,why:g.why||''}) }) }
     else { const G=gSet(), P=S.plan||{}; if(G&&!(P.enc||[]).some(e=>e.gat===G.at)) L.push({id:'g'+G.at,kind:'Set piece \u00b7 '+G.at,title:G.title||'Set piece',done:!!(S.gdone||{})[G.at],now:G.at===loc&&!(S.gdone||{})[G.at],src:'gset',G});
-      (P.enc||[]).forEach((e,i)=>{ const fight=e.kind==='combat'; L.push({id:'p'+i,kind:fight?(e.clash?'Two factions clash':e.gat?'Guaranteed fight \u00b7 '+e.gat:'Fight'):((e.nct||'Scene')+(e.gat?' \u00b7 '+e.gat:'')),title:fight?(e.title||(e.mons||[]).map(x=>x.n+' \u00d7 '+x.name).join(', ')||'A fight with no foes yet'):(e.title||'Non-combat'),done:!!(e.gat&&(S.gdone||{})[e.gat]),now:false,src:'plan',e,i}) }) }
+      (P.enc||[]).forEach((e,i)=>{ const fight=e.kind==='combat'; L.push({id:e.deskKey||('p-'+P.abs+'-'+narHash(JSON.stringify(e))+'-'+P.enc.slice(0,i).filter(q=>JSON.stringify(q)===JSON.stringify(e)).length),kind:fight?(e.clash?'Two factions clash':e.gat?'Guaranteed fight \u00b7 '+e.gat:'Fight'):((e.nct||'Scene')+(e.gat?' \u00b7 '+e.gat:'')),title:fight?(e.title||(e.mons||[]).map(x=>x.n+' \u00d7 '+x.name).join(', ')||'A fight with no foes yet'):(e.title||'Non-combat'),done:!!S.planUsed?.[P.abs]?.[i]||!!(e.gat&&(S.gdone||{})[e.gat]),now:false,src:'plan',e,i}) }) }
   }catch(er){}
   try{ (S.deskScenes||[]).forEach(c=>{ L.push({id:c.id,kind:'Your scene',title:c.title||'Untitled scene',done:!!c.done,now:false,src:'custom',c}) });
-    const ord=S.deskOrd||[], pos=id=>{ const i=ord.indexOf(id); return i<0?1e6:i }; L.forEach((x,i)=>{ x._i=i }); L.sort((a,b)=>(pos(a.id)-pos(b.id))||(a._i-b._i)); const df=S.deskDefer||{}; L.forEach(x=>{ if(df[x.id]) x.def=1 }) }catch(er){}
+    L.forEach(x=>{if(x.src!=='plan')return;const old='p'+x.i;if(!(S.mappedPlans||={})[old]){S.mappedPlans[old]=x.id;for(const map of [S.deskMin,S.deskDefer])if(map&&map[old]!=null&&map[x.id]==null)map[x.id]=map[old];if(S.deskOrd)S.deskOrd=S.deskOrd.map(k=>k===old?x.id:k)}});const ord=S.deskOrd||[], pos=id=>{ const i=ord.indexOf(id); return i<0?1e6:i }; L.forEach((x,i)=>{ x._i=i;if(S.deskDone?.[x.id])x.done=true;if(S.init?.on&&S.init.deskId===x.id)x.now=true }); L.sort((a,b)=>(pos(a.id)-pos(b.id))||(a._i-b._i)); const df=S.deskDefer||{}; L.forEach(x=>{ if(df[x.id]) x.def=1 }) }catch(er){}
   return L }
-function sessOrdSave(L){ S.deskOrd=L.map(x=>x.id); save() }
+function sessOrdSave(L){ S.deskOrd=L.map(x=>x.id); store.set(SKEY,S) }
 function sessMove(id,dir){ const L=sessPlan().filter(x=>!x.def), i=L.findIndex(x=>x.id===id), j=i+dir; if(i<0||j<0||j>=L.length) return; const t=L[i]; L[i]=L[j]; L[j]=t; sessOrdSave(L.concat(sessPlan().filter(x=>x.def))); logEv('Session plan: moved “'+t.title+'” '+(dir<0?'up':'down')) }
-function sessDefer(id,on){ S.deskDefer=S.deskDefer||{}; if(on) S.deskDefer[id]=1; else delete S.deskDefer[id]; save() }
+function sessDefer(id,on){ S.deskDefer=S.deskDefer||{}; if(on) S.deskDefer[id]=1; else delete S.deskDefer[id]; store.set(SKEY,S) }
 function sessSceneForm(c){ c=c||{}; return '<div class="sdbody sdform" data-sdform="'+esc(c.id||'')+'"><div class="sdlab">'+(c.id?'Edit your scene':'A scene of your own')+'</div><label>Title<input data-f="title" maxlength="90" value="'+esc(c.title||'')+'"></label><label>Minutes at the table<input data-f="min" type="number" min="0" max="600" step="5" value="'+esc(String(c.min!=null?c.min:20))+'" style="width:7em"></label><label>Read aloud<textarea data-f="ra">'+esc(c.ra||'')+'</textarea></label><label>Your notes (never sent to players)<textarea data-f="notes">'+esc(c.notes||'')+'</textarea></label><div class="sdmore"><button type="button" data-sdsave="1" style="width:auto">Save</button><button type="button" class="alt" data-sdcancel="1" style="width:auto">Cancel</button></div></div>' }
-function sessTaskRow(t,now){ try{ const a=taskBits(t), n=taskCount(t), lim=t.limit!=null?t.limit:t.labels.length; return '<div class="sdrow'+(now?' on':'')+'" data-sdtask="'+esc(String(t.id))+'" style="display:block;background:#e4f2ed"><b>'+(t.init!=null?t.init:'\u2013')+'</b> <span><b>'+esc(t.n)+'</b> \u00b7 '+n+'/'+lim+(now?' \u00b7 Now':'')+'</span><div style="margin:.25em 0 0 2.2em;font-weight:normal">'+(t.clock?'<span class="muted">counts the rounds</span>':t.numeric?'<input type="number" data-count="'+esc(String(t.id))+'" min="0" max="'+(+t.limit||0)+'" value="'+n+'" style="width:5em" aria-label="'+esc(t.n)+'">':t.labels.map((l,j)=>'<label style="display:inline-block;margin-right:.8em;white-space:nowrap"><input type="checkbox" data-box="'+esc(String(t.id))+'" data-j="'+j+'" '+(a[j]?'checked':'')+' style="width:1.2em;height:1.2em;min-height:0"> '+esc(l)+'</label>').join(''))+'</div></div>' }catch(e){ return '' } }
-function sessInitHtml(I){ try{ const A=activeList(), cur=I.go?A[I.turn]:null; return '<div class="sdinit" data-sdinit><div class="sdlab">'+(I.go?'ROUND '+(I.round||1):'WAITING FOR INITIATIVE')+'</div>'+'<div class="sdfight" data-sdfight>'+(I.go?'<button type="button" class="alt" data-sdini="#iprev" style="width:auto">\u25c0 Back a turn</button><button type="button" data-sdini="#inext" style="flex:1">Next turn \u2192</button>':(I.plan?'<button type="button" data-sdini="#igo" style="flex:1">\u25b6 Start round '+((I.round||0)+1)+'</button>':((I.r0?'':'<button type="button" class="alt" data-sdini="#ir0" style="width:auto">\u25b6 Round 0: show the players the scene</button>')+'<button type="button" data-sdini="#igo" style="flex:1">\u25b6 Start round 1</button>')))+'</div><div class="sdfight"><button type="button" class="alt small" data-sdini="#iend" style="width:auto">\u2714 Encounter accomplished\u2026</button><button type="button" class="alt small" data-now="tab:init" style="width:auto">Open Initiative (everything)</button></div>'+A.map(x=>x.k==='task'?sessTaskRow(x,!!(cur&&cur===x)):'<div class="sdrow'+(cur&&cur.id===x.id?' on':'')+(x.down?' down':'')+'"><b>'+(x.init!=null?x.init:'\u2013')+'</b><span data-dmthp="'+esc(String(x.id))+'" role="button" tabindex="0" title="Tap for quick damage or healing" style="cursor:pointer;text-decoration:underline dotted">'+esc(x.n)+(cur&&cur.id===x.id?' \u00b7 Now':'')+'</span><span class="muted">'+(x.hp!=null&&x.max!=null?x.hp+' / '+x.max+' HP':'')+'</span></div>').join('')+'</div>' }catch(e){ return '' } }
-// the desk presses the Initiative tab's own button, then puts itself back
-let vInit0=null;
-function sessIni(sel){ const I=S.init; if(!I||!I.on||!vInit0) return; try{ window.CURTAB='init'; vInit0(); const b=document.querySelector('#main '+sel); if(b&&!b.disabled) b.click() }catch(e){} finally{ window.CURTAB='session' } if(sel==='#iend'&&!(S.init&&S.init.on)){ show('init'); return } const m=document.getElementById('main'); if(m&&!document.getElementById('sessdesk')) m.innerHTML='<div id="sessdesk"></div>'; SESSSIG=''; sessDraw(true) }
-{ vInit0=vInit; vInit=function(){ if(window.CURTAB==='session'&&S.desk){ const m=document.getElementById('main'); if(m&&!document.getElementById('sessdesk')) m.innerHTML='<div id="sessdesk"></div>'; SESSSIG=''; try{ sessDraw(true) }catch(e){} return } return vInit0.apply(this,arguments) } }
-document.addEventListener('click',ev=>{ const t=ev.target&&ev.target.closest&&ev.target.closest('#sessdesk [data-sdini]'); if(!t||t.disabled) return; ev.preventDefault(); sessIni(t.dataset.sdini) });
 document.addEventListener('click',ev=>{ if(ev.target&&ev.target.closest&&ev.target.closest('#sessdesk [data-dmthp]')) setTimeout(()=>{ try{ sessDraw(true) }catch(e){} },150) });
 // minutes at the table for one entry: the DM's own number if set, else a plain guess by kind
 function sessMin(x){ const m=(S.deskMin||{})[x.id]; if(m!=null) return +m||0; if(x.src==='custom') return +(x.c&&x.c.min)||0; if(x.src==='gset') return 60; if(x.src==='plan') return x.e&&x.e.kind==='combat'?45:20; return 30 }
@@ -2803,7 +3027,6 @@ function sessScene(L){ const o=nowStep(), I=S.init, act=a=>a[1]==='all'?'tab:ton
   let h=sessHero(sessTag(o),o.head,o.where,sessArt())+'<div class="sdbody">';
   if(o.say) h+='<div class="sdlab">Read aloud</div><blockquote class="sdsay" data-sdsay>'+esc(o.say)+'</blockquote>'; if(o.ask) h+='<p class="sdask">'+esc(o.ask)+'</p>';
   if(rows.length) h+='<div class="sdrows">'+rows.map((u,i)=>scRow(u,i)).join('')+'</div>';
-  if(I&&I.on&&I.list&&I.list.length) h+=sessInitHtml(I);
   h+='<div data-sdacts>'+(o.acts||[]).map((a,i)=>'<button type="button" class="sdch'+(a[2]?' pri':'')+'" data-now="'+esc(act(a))+'"'+(a[1]==='note'?' disabled':'')+'><i>'+(AB[i]||'\u2022')+'</i><span>'+esc(a[0])+'</span><em>\u203a</em></button>').join('')+'</div>';
   if((o.more||[]).length) h+='<div class="sdmore"><span class="muted">Also:</span> '+o.more.map(a=>'<button class="alt small" data-now="'+esc(act(a))+'"'+(a[1]==='note'?' disabled':'')+'>'+esc(a[0])+'</button>').join(' ')+'</div>';
   h+='</div>'; const nx=(L||[]).find(x=>!x.done&&!x.now); if(nx) h+='<div class="sdnext"><small>UP NEXT</small>'+esc(nx.title)+'</div>';
@@ -2824,7 +3047,7 @@ function sessParty(){ let h=''; const card=(nm,sub,hp,mx,off,ex,attr)=>{ const p
 function sessWxShort(n){ const t=String(n||'').split(',').slice(0,2).join(',').trim(); return t.length>24?t.slice(0,23)+'\u2026':t }
 function sessChips(){ try{ const W=wxNow()||{}; if(W.segs&&W.segs.length) return W.segs.slice(0,3).map((g,i)=>'<button type="button" class="sdchip'+(W.seg===i?' on':'')+'" data-sdwx="1" title="'+esc(String(g.n||''))+'">'+['Morning','Noon','Evening'][i]+' \u00b7 '+esc(sessWxShort(g.n))+'</button>').join('')+(W.seg===3?'<span class="muted">Night</span>':''); if(W.head) return '<button type="button" class="sdchip on" data-sdwx="1">'+esc(String(W.head))+'</button>' }catch(e){} return '' }
 let SESSSIG='';
-function vSession(){ if(!S.desk){ show('tonight'); return } window.SESSPV=null; SESSSIG=''; $('#main').innerHTML='<div id="sessdesk"></div>'; sessDraw(true) }
+function vSession(){ if(!S.desk){ show('tonight'); return } deskStage=S.init?.on||S.rpRun?.on||S.city?.sq?.on?'Play':deskStage||'Setup';window.SESSPV=null; SESSSIG=''; $('#main').innerHTML='<div id="sessdesk"></div>'; sessDraw(true) }
 function sessDraw(force){ try{ const el=document.getElementById('sessdesk'), onS=!!el&&window.CURTAB==='session'; document.body.classList.toggle('sesson',onS); { const dp=document.getElementById('dmpops'); if(dp){ const n9=dp.children.length; if(onS&&n9>1) dp.setAttribute('data-sn',String(n9)); else dp.removeAttribute('data-sn') } } if(!onS) return; const ae=document.activeElement; if(!force&&ae&&el.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
   if(!document.getElementById('sesscss')){ const st=document.createElement('style'); st.id='sesscss'; st.textContent='html[data-tab="session"] nav{background:#173838;border-bottom:3px solid #c8922e}html[data-tab="session"] nav button.on{background:#fcf5e6;color:#173838}body.sesson #dmpops>*:not(:last-child){display:none!important}body.sesson #dmpops[data-sn]::before{content:attr(data-sn) " notes for you. Newest first: close this one to see the next.";pointer-events:none;align-self:center;background:#7a1c12;color:#fff;border-radius:999px;padding:.1em .8em;font-size:.85em}'
    +'#sessdesk{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2a2a}#sessdesk button{font-family:inherit}#sessdesk .muted{color:#5c6664}'
@@ -2841,19 +3064,20 @@ function sessDraw(force){ try{ const el=document.getElementById('sessdesk'), onS
    +'@media(max-width:900px){#sessdesk .sdgrid{grid-template-columns:1fr}#sessdesk .sdscene{order:-1}#sessdesk .sdtitle{font-size:1.35em}}'; document.head.appendChild(st) }
   const L=sessPlan(), sc=sessScene(L), o=sc.o, lg=(S.log||[]).slice(-6).reverse(), pv=window.SESSPV?L.find(x=>x.id===window.SESSPV):null; if(window.SESSPV&&!pv) window.SESSPV=null;
   const todo=L.filter(x=>!x.done&&!x.def), mins=todo.reduce((a,x)=>a+sessMin(x),0), bud=+S.deskBudget||180, spare=bud-mins, upId=(todo.find(x=>!x.now)||{}).id;
-  const party=sessParty(), chips=sessChips(), wx=window.SESSWX?(()=>{ try{ return wxStrip() }catch(e){ return '' } })():'', sig=JSON.stringify([sc.h,L.map(x=>[x.id,x.title,x.done,x.now,sessMin(x)]),party,lg.length?lg[0].at:'',window.SESSPV||'',chips,wx,o.where,o.when,o.wait,bud,window.SESSED?1:0,window.SESSFORM||0,JSON.stringify(S.deskDefer||{})]); if(!force&&sig===SESSSIG) return; SESSSIG=sig;
+  const party=sessParty(), chips=sessChips(), wx=window.SESSWX?(()=>{ try{ return wxStrip() }catch(e){ return '' } })():'', sig=JSON.stringify([S.builderDraft?.abs,S.init?.round,S.init?.turn,S.init?.go,S.rpTrk,deskStage,deskPick,sc.h,L.map(x=>[x.id,x.title,x.done,x.now,sessMin(x)]),party,lg.length?lg[0].at:'',window.SESSPV||'',chips,wx,o.where,o.when,o.wait,bud,window.SESSED?1:0,window.SESSFORM||0,JSON.stringify(S.deskDefer||{})]); if(!force&&sig===SESSSIG) return; SESSSIG=sig;
   const ed=!!window.SESSED, Lm=L.filter(x=>!x.def), Ld=L.filter(x=>x.def), edRow=x=>ed?'<div class="sdedit">'+(x.def?'<button type="button" class="alt small" data-sdback2="'+esc(x.id)+'">Bring back</button>':'<button type="button" class="alt small" data-sdup="'+esc(x.id)+'" aria-label="Move up">\u25b2</button><button type="button" class="alt small" data-sddown="'+esc(x.id)+'" aria-label="Move down">\u25bc</button><button type="button" class="alt small" data-sdaside="'+esc(x.id)+'">Set aside</button>')+'</div>':'';
-  const row=(x,i)=>'<button type="button" class="sdit'+(x.now?' now':'')+(x.done?' done':'')+(pv&&pv.id===x.id?' pv':'')+'" data-sdit="'+esc(x.id)+'"><span class="sdnum">'+(x.done?'\u2713':x.def?'\u2013':(i+1))+'</span><span><small>'+(x.done?'Done':x.now?'\u25cf Now':x.id===upId?'Up next':esc(x.kind))+' \u00b7 '+sessMin(x)+' min</small><b>'+esc(x.title)+'</b></span></button>'+edRow(x);
-  el.innerHTML='<div class="sdtop"><span class="sdt"><i>\u2726</i>THE FLARE</span><span class="sds">Session desk</span><span style="flex:1"></span><span class="sdsv">Saved on this device</span><button data-now="tab:tonight">Tonight</button><button data-now="tab:plan3">Plan</button><button data-now="tab:planner">Planner</button><button data-now="desk:off" title="Take the Session tab away again. Nothing else changes.">Hide the desk</button></div>'
+  const row=(x,i)=>'<button type="button" class="sdit'+((deskStage==='Timeline'?x.id===deskPick:x.now)?' now':'')+(x.done?' done':'')+(pv&&pv.id===x.id?' pv':'')+'" data-sdit="'+esc(x.id)+'"><span class="sdnum">'+(x.done?'\u2713':x.def?'\u2013':(i+1))+'</span><span><small>'+(x.done?'Done':x.now?'\u25cf Now':x.id===upId?'Up next':esc(x.kind))+' \u00b7 '+sessMin(x)+' min</small><b>'+esc(x.title)+'</b></span></button>'+edRow(x);
+  el.innerHTML='<div class="sdtop"><span class="sdt"><i>\u2726</i>THE FLARE</span><span class="sds">Session</span><span style="flex:1"></span><span class="sdsv">Saved on this device</span>'+deskMenu()+'<button data-now="desk:off">Classic</button></div>'
     +'<div class="sdctx"><span class="sdwhere">'+esc(o.where)+'</span><span class="muted">'+esc(o.when)+'</span>'+(o.wait?'<span class="tag" style="background:#7a1c12;color:#fff">'+o.wait+' waiting for you</span>':'')+'<span style="flex:1"></span><span class="sdchips">'+chips+'</span></div>'+(wx?'<div class="sdwxfull">'+wx+'</div>':'')
-    +'<div class="sdgrid"><section class="sdcol sdplan" aria-label="Session plan"><div style="display:flex;align-items:baseline"><h3 style="flex:1">Session plan</h3><button type="button" class="sdlink" data-sded="1">'+(ed?'Done':'Edit order')+'</button></div>'+plansHtml()+'<button type="button" class="sdbud'+(spare<0?' over':'')+'" data-sdbud="1" title="Change how long tonight is">'+sessHM(mins)+' planned \u00b7 '+(spare>=0?sessHM(spare)+' spare':'over by '+sessHM(-spare))+' <span class="muted">(evening: '+sessHM(bud)+')</span></button><div class="sdmeter"><i class="'+(spare<0?'over':'')+'" style="width:'+Math.max(0,Math.min(100,Math.round(mins/Math.max(1,bud)*100)))+'%"></i></div>'+(L.length?Lm.map(row).join('')+(Ld.length?'<details'+(ed?' open':'')+' style="margin:.4em 0"><summary class="muted">Set aside ('+Ld.length+')</summary>'+Ld.map(row).join('')+'</details>':''):'<p class="muted">Nothing is planned for here yet. The Planner\u2019s day, the hex\u2019s set piece, Regalport\u2019s encounters and the voyage days show up here by themselves.</p>')+'<button type="button" class="alt" data-sdadd="1" style="margin-top:.6em">+ Add scene</button><p class="muted" style="font-size:.85em;margin:.5em 0 0">Tap an entry to look ahead. Looking sends nothing.</p></section>'
-    +'<section class="sdcol sdscene" aria-label="What is happening now" aria-live="polite">'+(window.SESSFORM?sessSceneForm(window.SESSFORM===1?null:(S.deskScenes||[]).find(c=>c.id===window.SESSFORM)):pv?sessPreview(pv,o):sc.h)+'</section>'
-    +'<div class="sdright"><section class="sdcol sdparty" aria-label="Party"><div style="display:flex;align-items:baseline"><h3 style="flex:1">Party</h3><button class="sdlink" data-now="tab:sheets">Characters \u203a</button></div>'+party+'</section><div class="sdcard" aria-label="Session log"><h3>Session log</h3><div class="sdlog">'+(lg.length?lg.map(x=>'<p>'+esc(String(x.t||''))+'</p>').join(''):'<p class="muted">Nothing yet tonight.</p>')+'</div></div></div></div>';
-  }catch(e){} }
+    +'<div class="sdgrid"><section class="sdcol sdplan" aria-label="Timeline"><div style="display:flex;align-items:baseline"><h3 style="flex:1">Timeline</h3><button type="button" class="sdlink" data-sded="1">'+(ed?'Done':'Edit order')+'</button></div>'+plansHtml()+'<button type="button" class="sdbud'+(spare<0?' over':'')+'" data-sdbud="1" title="Change how long tonight is">'+sessHM(mins)+' planned \u00b7 '+(spare>=0?sessHM(spare)+' spare':'over by '+sessHM(-spare))+' <span class="muted">(evening: '+sessHM(bud)+')</span></button><div class="sdmeter"><i class="'+(spare<0?'over':'')+'" style="width:'+Math.max(0,Math.min(100,Math.round(mins/Math.max(1,bud)*100)))+'%"></i></div>'+(L.length?Lm.map(row).join('')+(Ld.length?'<details'+(ed?' open':'')+' style="margin:.4em 0"><summary class="muted">Set aside ('+Ld.length+')</summary>'+Ld.map(row).join('')+'</details>':''):'<p class="muted">Nothing is planned for here yet. The Planner\u2019s day, the hex\u2019s set piece, Regalport\u2019s encounters and the voyage days show up here by themselves.</p>')+'<button type="button" class="alt" data-sdadd="1" style="margin-top:.6em">+ Add scene</button><p class="muted" style="font-size:.85em;margin:.5em 0 0">Tap an entry to look ahead. Looking sends nothing.</p></section>'
+    +'<section class="sdcol sdscene" aria-label="What is happening now" aria-live="polite">'+deskCenter(L,pv,o,sc.h)+'</section>'
+    +'<div class="sdright">'+deskPending()+'<section class="sdcol sdparty" aria-label="Party"><div style="display:flex;align-items:baseline"><h3 style="flex:1">Party</h3><button class="sdlink" data-now="tab:sheets">Characters \u203a</button></div>'+party+'</section><div class="sdcard" aria-label="Session log"><h3>Session log</h3><div class="sdlog">'+(lg.length?lg.map(x=>'<p>'+esc(String(x.t||''))+'</p>').join(''):'<p class="muted">Nothing yet tonight.</p>')+'</div></div></div></div>';
+  if($('#liveInit'))renderInitiative();
+  }catch(e){console.error(e)} }
 document.addEventListener('click',ev=>{ const t=ev.target&&ev.target.closest&&ev.target.closest('#sessdesk [data-sded],#sessdesk [data-sdup],#sessdesk [data-sddown],#sessdesk [data-sdaside],#sessdesk [data-sdback2],#sessdesk [data-sdadd],#sessdesk [data-sdsave],#sessdesk [data-sdcancel],#sessdesk [data-sdcdone],#sessdesk [data-sdcedit],#sessdesk [data-sdcdel]'); if(!t) return; ev.preventDefault(); ev.stopPropagation(); const Z=t.dataset;
   if(Z.sded){ window.SESSED=window.SESSED?0:1 } else if(Z.sdup) sessMove(Z.sdup,-1); else if(Z.sddown) sessMove(Z.sddown,1); else if(Z.sdaside) sessDefer(Z.sdaside,1); else if(Z.sdback2) sessDefer(Z.sdback2,0);
-  else if(Z.sdadd){ window.SESSFORM=1; window.SESSPV=null } else if(Z.sdcancel){ window.SESSFORM=0 }
-  else if(Z.sdsave){ const f=t.closest('[data-sdform]'), g=k=>(f.querySelector('[data-f="'+k+'"]')||{}).value||'', id=f.dataset.sdform, title=g('title').trim().slice(0,90); if(!title){ const i=f.querySelector('[data-f="title"]'); if(i){ i.focus(); i.placeholder='Give it a title' } return } S.deskScenes=S.deskScenes||[]; let c=S.deskScenes.find(q=>q.id===id); if(!c){ c={id:'c'+Date.now().toString(36)}; S.deskScenes.push(c) } c.title=title; c.min=Math.max(0,Math.min(600,Math.round(+g('min')||0))); c.ra=g('ra').slice(0,4000); c.notes=g('notes').slice(0,4000); if(S.deskMin) delete S.deskMin[c.id]; save(); logEv('Session plan: '+(id?'changed':'added')+' your scene “'+title+'”'); window.SESSFORM=0; window.SESSPV=c.id }
+  else if(Z.sdadd){ window.SESSFORM=1; window.SESSPV=null } else if(Z.sdcancel){if(S.unfinished)delete S.unfinished[window.SESSFORM];store.set(SKEY,S); window.SESSFORM=0 }
+  else if(Z.sdsave){ const f=t.closest('[data-sdform]'), g=k=>(f.querySelector('[data-f="'+k+'"]')||{}).value||'', id=f.dataset.sdform, title=g('title').trim().slice(0,90); if(!title){ const i=f.querySelector('[data-f="title"]'); if(i){ i.focus(); i.placeholder='Give it a title' } return } S.deskScenes=S.deskScenes||[]; let c=S.deskScenes.find(q=>q.id===id); if(!c){ c={id:'c'+Date.now().toString(36)}; S.deskScenes.push(c) } c.title=title; c.min=Math.max(0,Math.min(600,Math.round(+g('min')||0))); c.ra=g('ra').slice(0,4000); c.notes=g('notes').slice(0,4000); if(S.deskMin) delete S.deskMin[c.id]; if(S.unfinished)delete S.unfinished[window.SESSFORM];store.set(SKEY,S); logEv('Session plan: '+(id?'changed':'added')+' your scene “'+title+'”'); window.SESSFORM=0; deskStage='Timeline';deskPick=c.id;window.SESSPV=null }
   else if(Z.sdcdone){ const c=(S.deskScenes||[]).find(q=>q.id===Z.sdcdone); if(c){ c.done=c.done?0:1; save() } }
   else if(Z.sdcedit){ window.SESSFORM=Z.sdcedit }
   else if(Z.sdcdel){ const c=(S.deskScenes||[]).find(q=>q.id===Z.sdcdel); if(c&&confirm('Remove your scene “'+c.title+'” from the session plan?')){ S.deskScenes=S.deskScenes.filter(q=>q!==c); save(); window.SESSPV=null; logEv('Session plan: removed your scene “'+c.title+'”') } }
@@ -2863,12 +3087,12 @@ document.addEventListener('click',ev=>{ const t=ev.target&&ev.target.closest&&ev
   if(t.dataset.sdbud){ dmNum('How long is tonight at the table, in minutes?',v=>{ if(v>=30&&v<=720){ S.deskBudget=Math.round(v); save(); sessDraw(true) } }); return }
   if(t.dataset.sdmin){ const id=t.dataset.sdmin; dmNum('Minutes at the table for this entry?',v=>{ if(v>=0&&v<=600){ S.deskMin=S.deskMin||{}; S.deskMin[id]=Math.round(v); save(); sessDraw(true) } }); return } });
 document.addEventListener('click',ev=>{ const t=ev.target&&ev.target.closest&&ev.target.closest('#sessdesk [data-sdit],#sessdesk [data-sdback],#sessdesk [data-now]'); if(!t||t.disabled) return; ev.preventDefault(); window.SESSFORM=0;
-  if(t.dataset.sdit!=null){ window.SESSPV=window.SESSPV===t.dataset.sdit?null:t.dataset.sdit; sessDraw(true); return } if(t.dataset.sdback){ window.SESSPV=null; sessDraw(true); return }
+  if(t.dataset.sdit!=null){ if(deskStage==='Timeline'){deskPick=t.dataset.sdit;window.SESSPV=null;sessDraw(true);return}window.SESSPV=window.SESSPV===t.dataset.sdit?null:t.dataset.sdit; sessDraw(true); return } if(t.dataset.sdback){ window.SESSPV=null; sessDraw(true); return }
   window.SESSPV=null; nowAct(t.dataset.now); setTimeout(()=>{ try{ sessDraw(true) }catch(e){} },80) });
 document.addEventListener('click',ev=>{ if(ev.target&&ev.target.closest&&ev.target.closest('#sessdesk [data-sctap],#sessdesk [data-scroll],#sessdesk [data-scnext],#sessdesk [data-scfight],#sessdesk [data-scflip],#sessdesk [data-wxend]')) setTimeout(()=>{ try{ sessDraw(true) }catch(e){} },80) });
 setInterval(()=>{ try{ sessDraw() }catch(e){} },1500);
 { const sessDraw0=sessDraw; sessDraw=function(force){ let fv=null; try{ const f=document.querySelector('#sessdesk [data-sdform]'); if(f){ const ae=document.activeElement; fv={id:f.dataset.sdform,v:{},foc:ae&&f.contains(ae)&&ae.dataset?ae.dataset.f:'',ss:ae&&f.contains(ae)?ae.selectionStart:null}; f.querySelectorAll('[data-f]').forEach(i=>{ fv.v[i.dataset.f]=i.value }) } }catch(e){} const r=sessDraw0.apply(this,arguments); try{ if(fv&&window.SESSFORM){ const f=document.querySelector('#sessdesk [data-sdform]'); if(f&&f.dataset.sdform===fv.id){ f.querySelectorAll('[data-f]').forEach(i=>{ if(fv.v[i.dataset.f]!=null&&i.value!==fv.v[i.dataset.f]) i.value=fv.v[i.dataset.f] }); if(fv.foc){ const i=f.querySelector('[data-f="'+fv.foc+'"]'); if(i&&document.activeElement!==i){ i.focus(); try{ if(fv.ss!=null) i.setSelectionRange(fv.ss,fv.ss) }catch(e){} } } } } }catch(e){} return r } }
-try{ if(typeof pubInit==='function'){ const pubInit9=pubInit; pubInit=function(){ const r=pubInit9.apply(this,arguments); try{ if(window.CURTAB==='session'&&S.desk&&document.getElementById('sessdesk')){ clearTimeout(window.SESSPT); window.SESSPT=setTimeout(()=>{ try{ if(window.CURTAB==='session'){ SESSSIG=''; sessDraw() } }catch(e){} },60) } }catch(e){} return r } } }catch(e){}
+try{ if(typeof pubInit==='function'){ const pubInit9=pubInit; pubInit=function(){ const r=pubInit9.apply(this,arguments); try{ if(window.CURTAB==='session'&&S.desk&&document.getElementById('sessdesk')){ clearTimeout(window.SESSPT); window.SESSPT=setTimeout(()=>{ try{ if(window.CURTAB==='session'){ if(!$('#liveInit')||!$('#liveInit').contains(document.activeElement)){SESSSIG='';sessDraw()} } }catch(e){} },60) } }catch(e){} return r } } }catch(e){}
 { const show9=show; show=function(id){ const r=show9.apply(this,arguments); try{ sessDraw(true) }catch(e){} return r } }
 function nowStep(){ if(/^SEA/.test(String(S.loc||''))) return voyStep(); if(!/^TS/.test(String(S.loc||''))) return rpStep(); const loc=String(S.loc||''), x=(D.subx||{})[loc]||{}, T=wnT(), p=curPh(), dy=(S.cal||{}).day, left=Math.max(0,8-T.used), I=S.init, R=S.rpRun, e=R&&R.on?scOf():null, Q=guQueue(), hex=loc.slice(0,5), hh=loc.slice(3,5);
   const o={k:'',where:loc+(x.n?' \u00b7 '+x.n:'')+(x.t?' \u00b7 '+x.t:''),when:'Day '+dy+' \u00b7 '+phName().split(' (')[0]+(p<=1?' \u00b7 '+left+' h of travel left':''),sky:(()=>{ try{ return wxText(dy)[0]||'' }catch(er){ return '' } })(),head:'',say:'',ask:'',acts:[],more:[],rows:[],wait:Q.length+((cst().asks||[]).length)};
@@ -3179,7 +3403,7 @@ function renderXpBox(){ const b=$('#xpbox'); if(!b) return; b.innerHTML=awardCar
 function plansToday(){ const d=(S.cal||{}).day; return typeof d==='number'?ABS0+d:null }
 function plansList(){ return Object.values(S.plans||{}).filter(p=>p&&typeof p.abs==='number'&&(p.enc||[]).length).sort((a,b)=>a.abs-b.abs) }
 function plansDayName(abs){ return 'Day '+(abs-ABS0) }
-function plansInner(){ const L=plansList(), t=plansToday(), hint='To prepare another day: on the Planner tab press Next day, and answer Cancel when it asks to move the campaign.';
+function plansInner(){ const L=plansList(), t=plansToday(), hint='To prepare another day: in the Planner ('+(S.desk?'Tools, then Encounter builder':'the Planner tab')+') press Next day, and answer Cancel when it asks to move the campaign.';
   if(!L.length||(L.length===1&&L[0].abs===t)) return '<p class="muted" data-planshint style="margin:.3em 0;font-size:.9em">Prepared days: only today so far. '+hint+'</p>';
   return '<div class="card" style="border:2px solid #173838"><b>Prepared days</b> <span class="muted" style="font-size:.85em">(tap a day to look; looking sends nothing)</span><div class="row" style="margin-top:.35em">'+L.map(p=>{ const past=t!=null&&p.abs<t, now=p.abs===t, f=(p.enc||[]).filter(e=>e.kind==='combat').length; return '<button type="button" data-planday="'+p.abs+'" class="'+(now?'':'alt ')+'small" aria-current="'+(now?'true':'false')+'" style="'+(past?'opacity:.45':'')+'" title="'+esc(p.date||'')+'">'+plansDayName(p.abs)+(now?' \u00b7 today':past?' \u00b7 over':'')+' \u00b7 '+(p.enc||[]).length+' planned'+(f?' ('+f+' fight'+(f===1?'':'s')+')':'')+'</button>' }).join('')+'<button type="button" class="alt small" data-planminis="1">All figures by day</button></div><p class="muted" style="margin:.35em 0 0;font-size:.85em">'+hint+'</p></div>' }
 function plansRail(bs){ try{ const L=plansList(), t=plansToday(); if(!L.length||(L.length===1&&L[0].abs===t)) return ''; return '<div data-plansrail style="border-top:2px solid #8C2F1B;margin-top:.6em;padding-top:.4em"><b>Prepared days</b>'+L.map(p=>{ const past=t!=null&&p.abs<t, now=p.abs===t; return '<button data-planday="'+p.abs+'" style="'+bs+';margin-top:.35em;display:block;width:100%;text-align:left'+(past?';opacity:.45':'')+(now?';outline:2px solid #ffd24a':'')+'">'+plansDayName(p.abs)+(now?' \u00b7 today':past?' \u00b7 over':'')+' \u00b7 '+(p.enc||[]).length+' planned</button>' }).join('')+'<button data-planminis="1" style="'+bs+';margin-top:.35em">All figures by day</button></div>' }catch(e){ return '' } }
@@ -3418,7 +3642,7 @@ function voyTitle(d){ const V=(CITY&&CITY.vdays||{})[d]; return V?String(V.ev).s
 // ---------- 29 Dec (v221): the squall and the blow run on initiative. One set of buttons (the voyage desk's) and one clock: when the initiative round turns, the voyage round turns with it.
 function sqDeskAct(a,ev){ if(typeof CITY==='undefined'||!CITY) return; const c=cst(), q=c.sq, G=()=>q.ev==='gale', NR=()=>(G()?CITY.gale:CITY.squall).rounds.length; if(a==='start'){ q.on=true; q.sid=Date.now().toString(36)+Math.random().toString(36).slice(2,5); q.r=1; q.picks={}; q.used={}; q.trouble=0; q.tp={}; q.pos={}; q.mv={}; q.hold={}; q.res={}; q.tend={}; q.crew={}; q.ev=ev==='gale'?'gale':'squall'; S.voyEv=S.voyEv||{}; S.voyEv[q.ev==='gale'?2:4]='run'; window.SQJUMP=1; if(!/^SEA/.test(S.loc||'')) try{ stageGo('voyage',{day:c.day,sure:1,why:'The '+(q.ev==='gale'?'blow':'squall')}) }catch(e){} } else if(a==='next'){ if(G()&&q.on){ const res=galeEndRound(q,q.r); if(res) dmPop('The blow, end of round '+q.r+': '+(res.t?'+'+res.t+' trouble ('+(q.trouble||0)+' in all). ':'no trouble. ')+res.add.map(x=>x[0]).join(' '),'voyage',true) } if(q.r>=NR()){ q.on=false } else q.r++ } else if(a==='back'){ q.r=Math.max(1,q.r-1) } else if(a==='end'){ q.on=false } else if(a==='clear'){ q.picks={} } else if(a==='init'){ S.last={loc:S.loc,key:'squall',total:0,fixed:true,title:G()?'The blow':'The squall',row:{cat:G()?'The Day 2 blow: ten rounds, one job each':'The Day 4 squall: six rounds, one action each',mot:'',who:'',num:''},groups:[]}; save(); try{ initStart() }catch(e){} } else if(a==='showinit'){ show('init'); return }
     if(!q.on&&(a==='next'||a==='end')){ S.voyEv=S.voyEv||{}; S.voyEv[G()?2:4]='done'; if(G()&&q.r>=3) try{ voyEnd(q.trouble||0) }catch(e){} } if(a!=='clear'){ if(a==='start'){ q.aboard={}; q.water={}; q.cover=0; q.late=[] } sqSend(); logEv((q.ev==='gale'?'The blow':'Squall')+(q.on?': round '+q.r:' ended'+(q.ev==='gale'?' with '+(q.trouble||0)+' trouble':''))) } save(); try{ if($('#citydesk')) cDesk() }catch(e){} if(a==='start') try{ sqInitStart() }catch(e){} }
-function sqIniCard(){ try{ const main=document.getElementById('main'); let el=document.getElementById('sqini'); const q=cst().sq, on=window.CURTAB==='init'&&q&&q.on&&sqOnInit()&&typeof CITY!=='undefined'&&CITY&&main; if(!on){ if(el) el.remove(); return }
+function sqIniCard(){ try{ const main=$('#liveInit')||document.getElementById('main'); let el=document.getElementById('sqini'); const q=cst().sq, on=(window.CURTAB==='init'||!!$('#liveInit'))&&q&&q.on&&sqOnInit()&&typeof CITY!=='undefined'&&CITY&&main; if(!on){ if(el) el.remove(); return }
   const G=q.ev==='gale', E=G?CITY.gale:CITY.squall, rd=(E.rounds||[]).find(x=>x.r===q.r)||{}, P=(q.picks||{})[q.r]||{}, RR=(q.res||{})[q.r]||{}, nm=G?'The blow':'The squall';
   const rows=present().map(p=>{ const n=p.name, op=E.opts[P[n]], R=RR[n]; return '<li><b>'+esc(n.split(' ')[0])+'</b>: '+(op?esc(op.n)+(R?(R.ok===true?' \u2714'+(R.dmg?' ('+R.dmg+' damage)':''):R.ok===false?' \u2718':' \u00b7 <b>your ruling</b>'):' \u00b7 to roll'):'not chosen yet')+'</li>' }).join('');
   const html='<h2 style="margin-top:0">'+nm+' \u00b7 round '+q.r+' of '+(E.rounds||[]).length+'</h2>'+(rd.say?'<p style="margin:.2em 0;font-style:italic">'+esc(rd.say)+'</p>':'')+(rd.wx?'<p style="margin:.2em 0"><b>Weather:</b> '+esc(rd.wx)+'</p>':'')+(rd.ships?'<p style="margin:.2em 0"><b>The ships:</b> '+esc(rd.ships)+'</p>':'')+(rd.can?'<p style="margin:.2em 0"><b>This round:</b> '+esc(rd.can)+'</p>':'')+(rd.new?'<p style="margin:.2em 0"><b>This round:</b> '+esc(rd.new)+'</p>':'')+((q.cover||0)>=q.r?'<p style="margin:.2em 0;background:#e4f1dd;border-radius:6px;padding:.2em .5em"><b>Covering fire</b> from the ballista: Board rolls with Advantage to the end of round '+q.cover+'.</p>':'')+'<ul style="margin:.3em 0 .3em 1.2em">'+rows+'</ul><p class="muted" style="margin:.2em 0;font-size:.9em">Each player chooses on the '+nm.toLowerCase().replace('the ','')+' card and rolls on their turn; each roll settles by itself. When the round ends here, the '+nm.toLowerCase().replace('the ','')+'\u2019s round moves on with it.</p><div class="row"><button class="alt small" data-sqini="desk">Open the voyage desk: the whole clock</button></div>';
@@ -3501,7 +3725,7 @@ function vPlan3(){ const P=p3(), isl=onIsland(S.loc), here=isl?S.loc.slice(3,5):
   try{ renderRes() }catch(e){} }
 setInterval(()=>{ try{ const b=document.querySelector('#nav button[data-t="init"]'); if(!b) return; const on=!!(S&&S.init&&S.init.on); if(b.dataset.fight===(on?'1':'0')) return; b.dataset.fight=on?'1':'0'; b.style.background=on?'#7a0c0c':''; b.style.color=on?'#fff':''; b.style.borderColor=on?'#ff6a5a':''; b.style.boxShadow=on?'0 0 0 2px #ff6a5a inset, 0 0 10px #c0181899':''; b.textContent=on?'⚔ Initiative':'Initiative' }catch(e){} },900);
 function runPlanned(i,go){ const P=S.plan||{enc:[]}, e=i==='g'?(window.GTMP||gEnc()):(P.enc&&P.enc[i]); if(!e||e.kind!=='combat'||!e.mons.length) return; if(i==='g'){ S.gdone=S.gdone||{}; S.gdone[e.at]=true } if(e.gat){ S.gdone=S.gdone||{}; S.gdone[e.gat]=true } if(e.clash) clashFromPlan(e); else if(S.clash&&S.clash.plan) S.clash=null; S.last={loc:S.loc,key:'plan'+i,total:0,fixed:true,title:e.title||e.beat||'',row:{cat:'Planned in the Planner',mot:'',who:'',num:''},groups:e.mons.map(x=>{ const isN=x.npc||(D.npcs||[]).some(q=>q.name===x.name), b=isN?(npcFight(x.name)||x.name):creKey(x.name), known=D.creatures[b]||(D.cards||{})[b]; return Object.assign({name:b,n:x.n},isN?{npc:x.name}:{},x.round>0?{wave:x.round}:{},!known&&x.hp?{hp:x.hp,ac:x.ac}:{}) })};
-  { const ek=encKey(i,e), s=(S.encSet||{})[ek]||{}; S.last.ekey=ek; if(s.rescale) S.last.rescale=true; if(s.obj) S.last.obj=s.obj; if(s.wave) S.wave={on:!!s.wave.on,round:s.wave.round||3}; else if(e.wave) S.wave={on:true,round:(S.wave&&S.wave.round)||3}; else if(S.wave) S.wave.on=false; }
+  if(go&&window.deskExtra)S.last.groups.push(...window.deskExtra);{ const ek=encKey(i,e), s=(S.encSet||{})[ek]||{}; S.last.ekey=ek; if(s.rescale) S.last.rescale=true; if(s.obj) S.last.obj=s.obj; if(s.wave) S.wave={on:!!s.wave.on,round:s.wave.round||3}; else if(e.wave) S.wave={on:true,round:(S.wave&&S.wave.round)||3}; else if(S.wave) S.wave.on=false; }
   logEv('Planned fight set up at '+S.loc+': '+e.mons.map(x=>x.n+' × '+x.name).join(', ')+(e.wave?' (second wave in round '+S.wave.round+')':'')); save();
   if(go){ if(S.init&&S.init.on&&!confirm('A fight is already in the Initiative tab. Replace it with this one?')) { show('init'); return } initStart(true); save(); pubInit(); show('init') } }
 function planToIsland(){ try{ const f=document.getElementById('fr-island'); if(f&&f.contentWindow) f.contentWindow.postMessage({t:'shellPlan',plan:S.plan?{abs:S.plan.abs,date:S.plan.date,hex:S.plan.hex,enc:S.plan.enc}:null,g:gEnc(),wround:(S.wave&&S.wave.round)||3},location.origin) }catch(e){} }
@@ -3718,8 +3942,8 @@ function guQueue(){ const now=Date.now(); return Object.values(S.guse||{}).filte
 // v213: the box at the bottom left is the scene strip as well as the queue: the round, the count, and one tap for each thing waiting
 function guBar(){ let b=document.getElementById('gubar'); const Q=guQueue(), R=S.rpRun, e=R&&R.on?scOf():null; if(!Q.length&&!e){ if(b) b.remove(); guBar.h=''; return }
   if(!b){ b=document.createElement('div'); b.id='gubar'; b.className='noprint'; b.style.cssText='position:fixed;left:8px;bottom:8px;z-index:59;background:#fff7e8;border:3px solid #7a1c12;border-radius:10px;padding:.35em .55em;box-shadow:0 4px 14px #0009;max-width:min(470px,94vw);max-height:46vh;overflow:auto;font-size:.92em'; document.body.appendChild(b); guBar.h='' }
-  const needs=Q.filter(u=>!u.wait&&!guHeld(u)).length, h=(e?scHead(e):'')+(Q.length?'<b>Waiting for you ('+Q.length+')</b> <span class="muted">in the order they pressed'+(needs?'':' · nothing needs you yet')+'</span>'+Q.map((u,i)=>scRow(u,i)).join(''):'<span class="muted">Nobody has picked yet.</span>');
-  if(guBar.h!==h){ guBar.h=h; b.innerHTML=h } b.style.borderWidth=needs?'4px':'3px' }
+  const needs=Q.filter(u=>!u.wait&&!guHeld(u)).length, h=(e&&!(window.CURTAB==='session'&&S.init?.sceneId===e.id)?scHead(e):'')+(Q.length?'<b>Waiting for you ('+Q.length+')</b> <span class="muted">in the order they pressed'+(needs?'':' · nothing needs you yet')+'</span>'+Q.map((u,i)=>scRow(u,i)).join(''):'<span class="muted">Nobody has picked yet.</span>');
+  b.hidden=!!(window.CURTAB==='session'&&S.init?.sceneId&&!Q.length);if(guBar.h!==h){ guBar.h=h; b.innerHTML=h } b.style.borderWidth=needs?'4px':'3px' }
 // in a fight a player's request waits, off the DM's screen, until that character's turn comes up (a Reaction, or one already being rolled, comes straight through)
 // a player says they are leaving a creature's reach: the DM takes the opportunity attack (if that creature still has its Reaction) or lets them go
 function onAoo(m){ const I=S.init; if(!I||!I.on) return; const pc=I.list.find(x=>x.id===+m.by)||I.list.find(x=>x.k==='pc'&&x.n===m.who), f=I.list.find(x=>x.id===+m.foe); if(!pc||!f||f.down) return; const can=!f.ru, why=can?'':' '+f.n+' has already used its Reaction this round.', cond=effOn(f).map(e=>e.name).find(n=>/^(Incapacitated|Paralyzed|Stunned|Unconscious|Petrified)/.test(n));
@@ -5627,6 +5851,7 @@ function renderInitiative(){ const I=S.init;
   $('#cast').onsubmit=e=>{ e.preventDefault(); const msg=castSpell({caster:+$('#ccaster').value||null,name:$('#cname').value.trim(),slot:+$('#cslot').value,targets:[...$('#main').querySelectorAll('[data-tg]:checked')].map(c=>+c.dataset.tg),etype:$('#cetl').hidden?'':$('#cetype').value,rounds:+$('#crounds').value||null,conc:$('#cconc').checked,tell:$('#ctell').checked,see:!$('#csee')||$('#csee').checked,ov:{ac:+$('#oac').value||0,thp:+$('#othp').value||0,max:+$('#omax').value||0,res:$('#ores').value,die:$('#odie').value,any:!!(+$('#oac').value||+$('#othp').value||+$('#omax').value||$('#ores').value||$('#odie').value)}}); if(msg){ $('#cmsg2').textContent=msg; save(); return } re() };
   const jc=$('#jclear'); if(jc) jc.onclick=()=>{ if(confirm('Reset every award count for the campaign (Jeff, Lee, Heavy Hitter and the rest)?')){ S.jeff={}; S.honours={}; save(); vInit() } };
   wireSlots();
+  arrangeLive();
 }
 function resFor(p){ const st=sheets()[p.name]?.st, out=[], m=a=>st?.ab?.[a]?.mod??0; String(p.cls||'').split(/[\/,]/).forEach(part=>{ const x=/([A-Za-z' ]+?)\s*(\d+)\s*$/.exec(part.trim()); if(!x) return; const c=x[1].trim().toLowerCase().split(' ')[0], l=+x[2], add=(n,max,rest,sr)=>{ if(max>0) out.push(Object.assign({n,m:max,u:0,rest},sr?{sr:1}:{})) };
     // 2024 rules. sr: one use comes back on a Short Rest, the rest on a Long Rest.
@@ -6555,7 +6780,7 @@ function vNight(){ $('#main').innerHTML=`<div class="card"><h2>Night file</h2><p
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20261231142144', LASTIN=Date.now(); ['pointerdown','keydown','touchstart'].forEach(function(t){ document.addEventListener(t,function(){ LASTIN=Date.now() },true) }); var busy=function(){ try{ return !!((Date.now()-LASTIN<120000)||(typeof S!=='undefined'&&S&&S.init&&S.init.on)||document.getElementById('actmod')||document.getElementById('dmcast')||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20261231145036', LASTIN=Date.now(); ['pointerdown','keydown','touchstart'].forEach(function(t){ document.addEventListener(t,function(){ LASTIN=Date.now() },true) }); var busy=function(){ try{ return !!((Date.now()-LASTIN<120000)||(typeof S!=='undefined'&&S&&S.init&&S.init.on)||document.getElementById('actmod')||document.getElementById('dmcast')||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
