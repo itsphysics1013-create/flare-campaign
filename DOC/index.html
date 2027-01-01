@@ -86,6 +86,20 @@ body.clean{background:#f4eadb}body.clean nav{background:#173838}body.clean nav b
 #islnav{display:flex;flex-wrap:wrap;gap:.3em;padding:.35em .6em;background:#fffdf8;border-bottom:1px solid #e4dccb}#islnav[hidden]{display:none}
 #islnav button{background:#fff;color:#1f2a2a;border:1px solid #d9d0bd;border-radius:8px;font-weight:600;min-height:36px;padding:.2em .85em;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}#islnav button.on{background:#173838;color:#fcf5e6;border-color:#173838}
 body.hasrail #islnav{margin-left:239px}body.hasdmt #islnav{margin-right:218px}html.mob body #islnav{margin-left:0!important;margin-right:0!important;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}html.mob #islnav button{white-space:nowrap}
+body.hasrail #dmIslandWeather{margin-left:239px!important}body.hasdmt #dmIslandWeather{margin-right:218px!important}html.mob body #dmIslandWeather{margin-left:0!important;margin-right:0!important}
+#isllb{position:fixed;inset:0;z-index:200;background:#0b1111;display:flex;align-items:center;justify-content:center}
+#isllb img{width:92vw;height:84vh;object-fit:contain}
+#isllb button{position:absolute;background:rgba(255,255,255,.14)!important;color:#fff!important;border:0!important;border-radius:999px!important;line-height:1;padding:0;min-height:0}
+#isllb .lbnv{top:50%;transform:translateY(-50%);width:54px;height:54px;font-size:2em}#isllb .lbnv[data-lb="-1"]{left:10px}#isllb .lbnv[data-lb="1"]{right:10px}
+#isllb .lbx{top:10px;right:12px;width:46px;height:46px;font-size:1.7em}
+#isllb .lbct{position:absolute;top:16px;left:16px;color:#d9e4e0;font:600 .95em system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+#isllb .lbcap{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#fff;font:700 1.1em system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-shadow:0 1px 3px #000}#isllb .lbcap span{display:block;font-weight:400;font-size:.8em;opacity:.85}
+.igal{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin:.4em 0 1em}
+.igt{display:block;padding:0!important;border:1px solid #d9d0bd!important;border-radius:8px!important;overflow:hidden;background:#fff!important;color:#1f2a2a!important;cursor:pointer;text-align:center;font-weight:600;min-height:0}
+.igt img{width:100%;height:104px;object-fit:cover;display:block;background:#e9e2d2}.igt .igc{display:block;padding:.25em .3em;font-size:.8em;line-height:1.25}.igt .igc small{display:block;font-weight:400;color:#5c6664}
+.igh{margin:.7em 0 .2em;font-size:1.02em}
+#islsee .spyr{display:flex;gap:.8em;align-items:flex-start;padding:.55em 0;border-bottom:1px solid #efe8d8}#islsee .spyr:last-child{border-bottom:0}#islsee .spyt{flex:0 0 168px}#islsee .spyt img{height:112px}#islsee .spyr ul{margin:.2em 0 0;padding-left:1.1em}
+@media(max-width:560px){#islsee .spyr{flex-direction:column}#islsee .spyt{flex:none;width:100%}#islsee .spyt img{height:170px}}
 #isltracks .itgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:.7em;align-items:start}#isltracks .itgrid .card{margin:0}
 #isltracks .itrow{display:flex;align-items:center;flex-wrap:wrap;gap:.45em;padding:.38em 0;border-bottom:1px solid #efe8d8}#isltracks .itrow:last-child{border-bottom:0}
 #isltracks .itlab{flex:1;min-width:8.5em}#isltracks .itlab small{display:block;color:#5c6664;font-size:.8em;line-height:1.25}
@@ -137,7 +151,7 @@ body.sesson #dmpops{top:6px!important;right:6px!important;left:auto!important;tr
 <script>
 'use strict';
 // a small label on the tab bar that says which version this page is
-(function(){ var L='v256 · 31 Dec'; if(/^__/.test(L)) return; var put=function(){ try{ var n=document.getElementById('nav'); if(!n||!n.children.length||document.getElementById('verlab')) return; var s=document.createElement('span'); s.id='verlab'; s.className='noprint'; s.title='The version of this page. If a newer one has been announced, reload the page.'; s.style.cssText='align-self:center;font-size:.72em;color:#e9dfc8;opacity:.8;padding:0 .5em;white-space:nowrap'; s.textContent=L; var kid=null; for(var i=0;i<n.children.length;i++){ var c=n.children[i]; if(c.tagName==='INPUT'||(c.querySelector&&c.querySelector('input'))){ kid=c; break } } n.insertBefore(s,kid) }catch(e){} }; setInterval(put,1500) })();
+(function(){ var L='v257 · 31 Dec'; if(/^__/.test(L)) return; var put=function(){ try{ var n=document.getElementById('nav'); if(!n||!n.children.length||document.getElementById('verlab')) return; var s=document.createElement('span'); s.id='verlab'; s.className='noprint'; s.title='The version of this page. If a newer one has been announced, reload the page.'; s.style.cssText='align-self:center;font-size:.72em;color:#e9dfc8;opacity:.8;padding:0 .5em;white-space:nowrap'; s.textContent=L; var kid=null; for(var i=0;i<n.children.length;i++){ var c=n.children[i]; if(c.tagName==='INPUT'||(c.querySelector&&c.querySelector('input'))){ kid=c; break } } n.insertBefore(s,kid) }catch(e){} }; setInterval(put,1500) })();
 
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -786,6 +800,7 @@ function mapsOpen(id,at){ const L=D.maps[id].concat([['Eberron: the interactive 
   draw(); document.body.appendChild(box) }
 function show(id){
   window.CURTAB=id; try{ if(id) localStorage.setItem('flare.dm.tab',id) }catch(e){} try{ wxFrame() }catch(e){}
+  try{ whatNow() }catch(e){}
   try{ phaseTabs() }catch(e){}
   try{ mapsBtn(id) }catch(e){}
   try{ dmTrack() }catch(e){}
@@ -794,7 +809,7 @@ function show(id){
   try{ document.body.classList.toggle('clean',CLEAN.has(id)) }catch(e){}
   document.querySelectorAll('iframe.frame').forEach(f=>f.hidden=true);
   try{ islNav(id) }catch(e){}
-  if(id==='island'&&islTab()==='track'){ $('#main').hidden=false; try{ syncIsland() }catch(e){} vIslTracks(); try{ frameFit() }catch(e){} return }
+  if(id==='island'&&islNative(islTab())){ $('#main').hidden=false; try{ syncIsland() }catch(e){} islNative(islTab())(); try{ frameFit() }catch(e){} return }
   if(FRAMES[id]){ $('#main').hidden=true; let f=document.getElementById('fr-'+id);
     if(!f){f=document.createElement('iframe');f.id='fr-'+id;f.className='frame';f.title=id;f.src=FRAMES[id];document.body.appendChild(f)}
     if(id==='planner') syncPlanner(); if(id==='island') syncIsland();
@@ -830,13 +845,13 @@ function jumpBar(){ try{ const app=document.getElementById('app'), main=document
 const ISLTABS=[['env','Here & now'],['track','Tracks'],['see','Spyglass'],['pics','Pictures'],['story','Rumours & story'],['book','Book'],['ref','Ref']];
 const ISLNUM={np:[0,999,'Notoriety'],explored:[0,25,'Explored'],surveyed:[0,25,'Surveyed'],filed:[0,25,'Filed'],complete:[0,99,'Parcels complete'],partial:[0,99,'Partial parcels'],magic:[0,2,'Night Axe magic marks']};
 function islTab(){ let v=window.ISLTAB; if(!v){ try{ v=localStorage.getItem('flare.dm.isltab') }catch(e){} } if(!ISLTABS.some(x=>x[0]===v)) v='env'; return window.ISLTAB=v }
-function islGo(v){ if(!ISLTABS.some(x=>x[0]===v)) return; window.ISLTAB=v; try{ localStorage.setItem('flare.dm.isltab',v) }catch(e){} show('island'); if(v!=='track') islFrameTab(true) }
+function islGo(v){ if(!ISLTABS.some(x=>x[0]===v)) return; window.ISLTAB=v; try{ localStorage.setItem('flare.dm.isltab',v) }catch(e){} show('island'); if(!islNative(v)) islFrameTab(true) }
 function islNav(id){ const main=document.getElementById('main'); let n=document.getElementById('islnav'); if(id!=='island'||!main){ if(n) n.hidden=true; return }
   if(!n){ n=document.createElement('div'); n.id='islnav'; n.className='noprint'; n.setAttribute('role','navigation'); n.setAttribute('aria-label','Parts of the Island page'); n.onclick=e=>{ const b=e.target.closest('[data-isl]'); if(b) islGo(b.dataset.isl) } }
   if(!n.parentNode) main.parentNode.insertBefore(n,main);
   const v=islTab(), k=v; n.hidden=false; if(n.dataset.k!==k){ n.dataset.k=k; n.innerHTML=ISLTABS.map(x=>`<button class="${x[0]===v?'on':''}" data-isl="${x[0]}"${x[0]===v?' aria-current="page"':''}>${esc(x[1])}</button>`).join('') } }
 // tell the Watch Book frame which of its parts to show (its own row of buttons is hidden inside this page)
-function islFrameTab(force){ const f=document.getElementById('fr-island'); if(!f) return; const go=()=>{ try{ const w=f.contentWindow, v=islTab(); if(v!=='track'&&w&&typeof w.tab==='function') w.tab(v,null) }catch(e){} };
+function islFrameTab(force){ const f=document.getElementById('fr-island'); if(!f) return; const go=()=>{ try{ const w=f.contentWindow, v=islTab(); if(!islNative(v)&&w&&typeof w.tab==='function') w.tab(v,null) }catch(e){} };
   if(!f.dataset.islh){ f.dataset.islh='1'; f.addEventListener('load',()=>setTimeout(go,60)); go(); return } if(force) go() }
 function islRec(){ const o=nfWb(); o.hunted=o.hunted||{}; o.flags=Object.assign({'Older key':0,'Court key':0,Khyber:0,Eberron:0,Siberys:0},o.flags||{}); o.havens=o.havens||{}; Object.keys(ISLNUM).forEach(k=>{ o[k]=+o[k]||0 }); o.forms=o.forms||'held'; o.lastheat=o.lastheat||''; return o }
 function vIslTracks(){ const main=$('#main'), o=islRec(), act=document.activeElement, was=!!(act&&act.id==='itheat'), draft=was?act.value:null;
@@ -870,6 +885,34 @@ function vIslTracks(){ const main=$('#main'), o=islRec(), act=document.activeEle
   main.querySelectorAll('[data-itform]').forEach(b=>b.onclick=()=>{ const v=b.dataset.itform; nfWb(r=>{ r.forms=v }); logEv('Survey forms: '+v.toLowerCase()); vIslTracks() });
   const hg=$('#itheatgo'); if(hg) hg.onclick=()=>{ const v=($('#itheat')||{}).value||''; nfWb(r=>{ r.lastheat=v }); if(v) logEv('Heat note: '+v); hg.textContent='Saved'; setTimeout(()=>{ try{ hg.textContent='Save note' }catch(e){} },1200) };
   const hi=$('#itheat'); if(hi) hi.onkeydown=e=>{ if(e.key==='Enter'&&hg) hg.click() } }
+// ===== v257: the Island page's Pictures and Spyglass, drawn here, with one picture viewer for both =====
+function islNative(v){ return ({track:vIslTracks,pics:vIslPics,see:vIslSee})[v]||null }
+const ISLIMG='app/island/img/';
+function islLbDraw(){ const o=window.ISLLB; let b=document.getElementById('isllb'); if(!o){ if(b) b.remove(); return }
+  if(!b){ b=document.createElement('div'); b.id='isllb'; b.className='noprint'; b.setAttribute('role','dialog'); b.setAttribute('aria-label','Picture, full screen'); document.body.appendChild(b);
+    b.onclick=e=>{ const a=e.target.closest('[data-lb]'); if(a){ if(a.dataset.lb==='x') islLbClose(); else islLbStep(+a.dataset.lb); return } if(e.target.tagName!=='IMG') islLbClose() } }
+  const it=o.L[o.i]||[]; b.innerHTML=`<div class="lbct">${o.i+1} / ${o.L.length}</div><button class="lbnv" data-lb="-1" aria-label="Previous picture">‹</button><img src="${ISLIMG}${esc(it[0]||'')}" alt="${esc(o.nocap?'':(it[1]||''))}"><button class="lbnv" data-lb="1" aria-label="Next picture">›</button><button class="lbx" data-lb="x" aria-label="Close the picture">×</button>${o.nocap?'':`<div class="lbcap">${esc(it[1]||'')}${it[2]?`<span>${esc(it[2])}</span>`:''}</div>`}` }
+function islLbOpen(list,i,nocap){ if(!list||!list.length) return; window.ISLLB={L:list,i:Math.max(0,Math.min(list.length-1,+i||0)),nocap:!!nocap}; islLbDraw() }
+function islLbStep(d){ const o=window.ISLLB; if(!o) return; o.i=(o.i+d+o.L.length)%o.L.length; islLbDraw() }
+function islLbClose(){ window.ISLLB=null; islLbDraw() }
+document.addEventListener('keydown',e=>{ if(!window.ISLLB) return; if(e.key==='ArrowRight'){ islLbStep(1); e.preventDefault() } else if(e.key==='ArrowLeft'){ islLbStep(-1); e.preventDefault() } else if(e.key==='Escape'){ islLbClose(); e.preventDefault() } });
+// a grid of pictures; list rows are [file, name, second line]; nocap = no name on the full-screen picture
+function islTiles(key,list,nocap){ (window.ISLG=window.ISLG||{})[key]={L:list,nocap:!!nocap}; return list.length?`<div class="igal" data-igal="${esc(key)}">${list.map((x,i)=>`<button class="igt" data-ig="${esc(key)}|${i}" aria-label="${esc((x[1]||'Picture')+(x[2]?', '+x[2]:''))}: show full screen"><img src="${ISLIMG}${esc(x[0])}" loading="lazy" alt=""><span class="igc">${esc(x[1]||'')}${x[2]?`<small>${esc(x[2])}</small>`:''}</span></button>`).join('')}</div>`:'<p class="muted">No picture on file.</p>' }
+function islTileWire(M){ M.querySelectorAll('[data-ig]').forEach(b=>b.onclick=()=>{ const [k,i]=b.dataset.ig.split('|'), g=(window.ISLG||{})[k]; if(g) islLbOpen(g.L,+i,g.nocap) }) }
+function islPlatesHtml(){ const I=D.imgd||{}, q=String(window.ISLPQ||'').trim().toUpperCase();
+  return Object.keys(I.hex||{}).sort().filter(c=>!q||c.indexOf(q)===0).map(c=>{ const v=I.hex[c], all=[]; if(v.cd) all.push([v.cd,c,'what is here']); (v.ex||[]).forEach(f=>all.push([f,c,v.n])); return all.length?`<h3 class="igh" data-plate="${esc(c)}">${esc(c)} <span class="muted" style="font-weight:400">${esc(v.n)}</span></h3>${islTiles('GP_'+c,all)}`:'' }).join('')||'<p class="muted">No keyed plates for that.</p>' }
+function vIslPics(){ const M=$('#main'), I=D.imgd||{}, G=k=>(I[k]||[]).map(x=>[x.f,x.n,'']); window.ISLG={};
+  M.innerHTML=`<div id="islpics"><div class="card"><h2>Pictures</h2><p class="muted" style="margin:0">Tap one to fill the screen, then use the arrows. Plants, creatures and folk fill the screen with no name on them, so you can turn the screen to the table. Nothing here is sent to a phone.</p></div>
+<div class="card"><h2>Flora and fauna</h2><h3 class="igh">The plants</h3>${islTiles('pl',G('plants'),1)}<h3 class="igh">The creatures</h3>${islTiles('cr',G('creatures'),1)}<h3 class="igh">What comes off a body</h3>${islTiles('hv',G('harvest'),1)}</div>
+<div class="card"><h2>Folk</h2><h3 class="igh">The Emberdeep</h3>${islTiles('em',G('emberdeep'),1)}<h3 class="igh">The Night Axe</h3>${islTiles('na',G('nightaxe'),1)}<h3 class="igh">The factions</h3>${islTiles('fa',G('factions'),1)}<h3 class="igh">Castaways and the rest</h3>${islTiles('pe',G('people'),1)}</div>
+<div class="card"><h2>Keyed plates</h2><p class="muted">Everything pictured inside a place that is not its opening view: interiors, keyed areas and the parcel cards. Grouped by parcel.</p><div class="row"><input id="islpq" placeholder="Type a hex, such as TS-06" aria-label="Show the plates of one hex" value="${esc(window.ISLPQ||'')}" style="flex:1;min-width:12em"><button class="alt" id="islpqx">Clear</button></div><div id="islplates">${islPlatesHtml()}</div></div></div>`;
+  islTileWire(M); const qi=$('#islpq'), box=$('#islplates'), redo=()=>{ box.innerHTML=islPlatesHtml(); islTileWire(box) };
+  if(qi) qi.oninput=()=>{ window.ISLPQ=qi.value; redo() }; const qx=$('#islpqx'); if(qx) qx.onclick=()=>{ window.ISLPQ=''; qi.value=''; redo(); qi.focus() } }
+function vIslSee(){ const M=$('#main'), T=/^TS-\d\d/, w=String(wb().loc||''), loc=T.test(String(S.loc||''))?String(S.loc):(T.test(w)?w:'TS-14-01'), hx=loc.split('-')[1], H=(D.spy||{})[hx]; window.ISLG={}; window.ISLSEEAT=String(S.loc||'');
+  if(H) window.ISLG.spy={L:H.rows.map(r=>[r.image,r.label,'']),nocap:false};
+  const rows=H?H.rows.map((r,i)=>`<div class="spyr"><button class="igt spyt" data-ig="spy|${i}" aria-label="View ${i+1}, toward ${esc(r.label)}: show full screen"><img src="${ISLIMG}${esc(r.image)}" loading="lazy" alt=""></button><div><b>${esc(r.label)}</b>${(r.notes||[]).length?`<ul>${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}</div></div>`).join(''):'';
+  M.innerHTML=`<div id="islsee"><div class="card"><h2>Spyglass</h2><p class="muted" style="margin:0">What they see looking around from <b data-spyhex>TS-${esc(hx)}</b> (${esc(loc)}). Tap a picture to fill the screen; its label stays under it. Every parcel of a hex shares the one chart, and it follows where the party is. Nothing here is sent to a phone.</p></div>${H?`<div class="card"><h3 style="margin-top:0">${esc(H.header)}</h3>${rows}</div>`:'<div class="card"><p class="muted">No chart for this hex yet.</p></div>'}</div>`;
+  islTileWire(M) }
 // v247: tabs that take the Session desk's look. Add a tab's id here to restyle it.
 const CLEAN={has:id=>id!=='session'};
 function headBottom(){ let top=0; try{ ['dmsky','nav','stagewarn','whatnow','dmacts','jumpbar'].forEach(id=>{ const e=document.getElementById(id); if(e&&!e.hidden){ const r=e.getBoundingClientRect(); if(r.height) top=Math.max(top,r.bottom) } }) }catch(e){} return Math.max(0,Math.round(top)) }
@@ -3353,7 +3396,7 @@ function setLoc(loc,why,from){
 function dmHere(){ const loc=S.loc, hex=loc.slice(0,5), at=k=>k===loc||k===hex||(k.length===5&&loc.startsWith(k)); const props=Object.keys(D.props||{}).filter(at).flatMap(k=>D.props[k]); const deleg=(D.deleg||[]).filter(g=>g.at.some(a=>at(a))).map(g=>({n:g.n,days:g.days,place:g.place||'',want:g.want||'',give:g.give||''}));
   const upd=(D.upd['*']||[]).concat(Object.keys(D.upd||{}).filter(k=>k!=='*'&&at(k)).flatMap(k=>D.upd[k])); const learn=(D.npcs||[]).flatMap(n=>(n.learn||[]).filter(l=>String(l.at).startsWith(loc)||String(l.at).startsWith(hex+' ')||l.at===hex).map(l=>({...l,npc:n.name}))); const set=Object.keys(D.sets||{}).find(k=>k.startsWith(hex));
   return {loc,props,deleg,upd,learn,items:(D.isli||{})[loc]||[],sites:sitesFor(hex),set:set?{at:set,title:D.sets[set].title,kind:D.sets[set].kind,sp:D.sets[set].sp,f:(D.sets[set].f||[]).map(f=>f[1]+' × '+f[0]+' ('+f[2]+')')}:null} }
-function syncIsland(from){ try{ setTimeout(planToIsland,50); if(curTab()==='tonight') setTimeout(renderPlan,60) }catch(e){} if(!onIsland(S.loc)) return; try{ localStorage.setItem('flare.dm.here',JSON.stringify(dmHere())) }catch(e){} try{ const w=wb(); if(w.loc!==S.loc){ w.loc=S.loc; localStorage.setItem(WBKEY,JSON.stringify(w)) } }catch(e){}
+function syncIsland(from){ try{ setTimeout(planToIsland,50); if(curTab()==='tonight') setTimeout(renderPlan,60) }catch(e){} try{ if(window.CURTAB==='island'&&islTab()==='see') setTimeout(()=>{ try{ if(window.CURTAB==='island'&&islTab()==='see'&&window.ISLSEEAT!==String(S.loc||'')) vIslSee() }catch(e){} },80) }catch(e){} if(!onIsland(S.loc)) return; try{ localStorage.setItem('flare.dm.here',JSON.stringify(dmHere())) }catch(e){} try{ const w=wb(); if(w.loc!==S.loc){ w.loc=S.loc; localStorage.setItem(WBKEY,JSON.stringify(w)) } }catch(e){}
   if(from!=='island'){ const f=document.getElementById('fr-island'); try{ f&&f.contentWindow.postMessage({t:'shellLoc',loc:S.loc},location.origin) }catch(e){} } }
 function syncPlanner(from){ const hex=onIsland(S.loc)?S.loc.slice(0,5):'', day=(S.cal||{}).day, abs=typeof day==='number'?ABS0+day:null;   try{ const p=JSON.parse(localStorage.getItem(PKEY)||'null'); if(p&&p.setup){ let ch=false; if(hex&&p.setup.hex!==hex){ p.setup.hex=hex; p.setup.region='Trebaz Sinara'; ch=true } if(!hex&&p.setup.hex){ p.setup.hex=''; ch=true } try{ const st9=stageOf(), set9=(k,v)=>{ if(p.setup[k]!==v){ p.setup[k]=v; ch=true } }; if(st9==='island') set9('region','Trebaz Sinara'); else { set9('region','Lhazaar Sea'); set9('terrain',st9==='voyage'?'sea':'urban') } }catch(e){} if(abs!=null&&p.abs!==abs){ p.abs=abs; ch=true } if(ch) localStorage.setItem(PKEY,JSON.stringify(p)) } }catch(e){}
   if(from!=='planner'){ const f=document.getElementById('fr-planner'); try{ f&&f.contentWindow.postMessage({t:'shellSync',hex,abs,phase:stageOf(),pday:cst().day,ward:S.loc,wx:wxNow(),sites:sitesFor(hex),xp:{party:present().map(p=>({n:p.name,xp:+p.xp||0,lvl:+p.lvl||1,nx:xpNext(p)})),log:(S.xpLog||[]).slice(-12)}},location.origin) }catch(e){} } }
@@ -6977,7 +7020,7 @@ function vNight(){ $('#main').innerHTML=`<div class="card"><h2>Night file</h2><p
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20270101001257', LASTIN=Date.now(); ['pointerdown','keydown','touchstart'].forEach(function(t){ document.addEventListener(t,function(){ LASTIN=Date.now() },true) }); var busy=function(){ try{ return !!((Date.now()-LASTIN<120000)||(typeof S!=='undefined'&&S&&S.init&&S.init.on)||document.getElementById('actmod')||document.getElementById('dmcast')||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20270101022246', LASTIN=Date.now(); ['pointerdown','keydown','touchstart'].forEach(function(t){ document.addEventListener(t,function(){ LASTIN=Date.now() },true) }); var busy=function(){ try{ return !!((Date.now()-LASTIN<120000)||(typeof S!=='undefined'&&S&&S.init&&S.init.on)||document.getElementById('actmod')||document.getElementById('dmcast')||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
