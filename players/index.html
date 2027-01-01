@@ -79,6 +79,23 @@ html.dark .mapwrap img,html.dark .mapwrap [style*="url("],html.dark .mapwrap but
 .cs{columns:2 300px;column-gap:1.2em}.cs section{break-inside:avoid;border:1px solid #c9b48f;border-radius:8px;padding:.45em .7em;margin:0 0 .7em;background:#fffaf0;color:#1b1b1b}.cs h3{margin:0 0 .2em;color:#7a1c12;font-size:1.02em}.cs p{margin:.2em 0}.cs ul{margin:.15em 0 .15em 1.1em;padding:0}.cs li{margin:.12em 0}.cs kbd{border:1px solid #7a1c12;border-radius:5px;padding:0 .3em;background:#fff;color:#7a1c12;font:inherit;font-weight:bold;white-space:nowrap}
 #cheatprint{display:none}
 @media print{ body.pcheat>*{display:none!important} body.pcheat>#cheatprint{display:block!important;color:#000;background:#fff;font:9.8pt/1.27 Georgia,serif} body.pcheat #cheatprint h2{margin:0 0 .3em;font-size:14pt;color:#000} body.pcheat #cheatprint .cs{columns:2;column-gap:7mm} body.pcheat #cheatprint .cs section{background:#fff;border:1px solid #666;padding:1.6mm 2.4mm;margin:0 0 2.2mm} body.pcheat #cheatprint .cs h3{color:#000;font-size:10.8pt} body.pcheat #cheatprint kbd{border:1px solid #000;color:#000} @page{margin:9mm} }
+/* ===== v259: the clean look (the DM's clean pages' palette). The sheet blocks (.dd, .hd), dice and fight colours keep theirs. ===== */
+:root{--red:#a03a22;--ink:#1f2a2a;--paper:#f4eadb;--card:#fffdf8;--line:#e4dccb}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4}
+h1,h2,h3{font-family:Georgia,'Times New Roman',serif;color:#173838}
+.dd :is(h1,h2,h3),.hd :is(h1,h2,h3){font-family:inherit;color:var(--red)}
+header{background:#173838}header h1{color:#fcf5e6}header button{border-color:#ffffff59;border-radius:8px;color:#fcf5e6}header button.on{background:#fcf5e6;color:#173838;border-color:#fcf5e6}
+html.dark header{background:#0f2727}
+#plstat{background:#102c2c;border-bottom-color:#0b2020}
+.box{border-radius:12px;padding:1.05em 1.1em}#lock.box{padding:1.5em}
+.box[style*="border-left:5px solid #7a1c12"]{border-left-color:#173838!important}
+button{border-radius:8px;font-family:inherit}
+button.alt{background:#fff;color:#1f2a2a;border:1px solid #cfc5b0;font-weight:600}
+input,select,textarea{border:1px solid #9c917c;border-radius:8px;background:#fff;color:#1f2a2a;font-family:inherit}
+.muted{color:#5c6664}a{color:#8a2f1b}td,.chtml th{border-color:#e4dccb}
+.mgp{background:#0f2727;border:1px solid #ffffff59}
+#ibar{background:#102c2c}
+#pjump{background:#fffdf8!important;border-bottom:1px solid #e4dccb}
 </style><script src="../sheet.js"></script></head><body>
 <div id="lock" class="box"><h1>The Flare</h1><p class="muted">Survey pictures. Enter the table's passcode.</p>
 <form id="f"><input type="password" id="pw" aria-label="Passcode" style="width:100%" autofocus><p id="msg" class="msg" role="alert"></p><button>Open</button></form></div>
@@ -2997,7 +3014,7 @@ async function spellsView(){ VIEW='spells'; clearUrls(); $('#title').textContent
   $('#main').querySelectorAll('[data-rcat]').forEach(b=>b.onclick=()=>{ RCAT=b.dataset.rcat; LS.set('flare.pl.rcat',RCAT); spellsView() }); draw(); }
 $('#spells').onclick=()=>spellsView();
 // a new version on the server replaces this one at once, so phones never keep an old page
-const PV='1798772938'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
+const PV='1798817866'; (async()=>{ try{ const r=await fetch(location.pathname,{cache:'reload'}); const m=/const PV='(\d+)'/.exec(await r.text()); if(m&&m[1]!==PV&&!sessionStorage.getItem('flare.pl.reloaded.'+m[1])){ sessionStorage.setItem('flare.pl.reloaded.'+m[1],'1'); location.reload() } }catch(e){} })();
 $('#home').onclick=home; $('#nowb').onclick=()=>nowView();
 // ---------- Here and now: what you can see, hear and know where you stand, right now ----------
 async function nowView(){ VIEW='now'; clearUrls(); $('#title').textContent='Here and now';
@@ -3039,7 +3056,7 @@ setInterval(pjumpBar,900); addEventListener('resize',pjumpBar);
 </script>
 <script>
 // keeps every open copy of this page on the newest version: checks the build stamp and reloads when it changes
-(function(){ var MINE='20270101030858', LASTIN=Date.now(); ['pointerdown','keydown','touchstart'].forEach(function(t){ document.addEventListener(t,function(){ LASTIN=Date.now() },true) }); var busy=function(){ try{ return !!((Date.now()-LASTIN<120000)||(typeof INIT!=='undefined'&&INIT)||document.getElementById('harvcard')||document.getElementById('actmod')||window.FLARE_BUSY||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
+(function(){ var MINE='20270101153746', LASTIN=Date.now(); ['pointerdown','keydown','touchstart'].forEach(function(t){ document.addEventListener(t,function(){ LASTIN=Date.now() },true) }); var busy=function(){ try{ return !!((Date.now()-LASTIN<120000)||(typeof INIT!=='undefined'&&INIT)||document.getElementById('harvcard')||document.getElementById('actmod')||window.FLARE_BUSY||document.getElementById('pmod')||document.getElementById('askbox')&&!document.getElementById('askbox').hidden||document.getElementById('sipanel')||document.getElementById('mapsbox')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) }catch(e){ return false } };
   function check(){ fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():'' }).then(function(v){ v=(v||'').trim(); if(!v||v===MINE||/^__/.test(MINE)) return; if(sessionStorage.getItem('flare.ver.tried')===v){ bar(v); return } if(busy()){ bar(v); return } sessionStorage.setItem('flare.ver.tried',v); location.replace(location.pathname+'?v='+v+location.hash) }).catch(function(){}) }
   function bar(v){ if(document.getElementById('verbar')) return; var b=document.createElement('button'); b.id='verbar'; b.textContent='A newer version of this page is ready. Tap to load it.'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:4px;z-index:95;background:#1f6b2a;color:#fff;border:2px solid #fff;border-radius:8px;padding:.3em .8em;min-height:36px;box-shadow:0 2px 8px #0008'; b.onclick=function(){ sessionStorage.removeItem('flare.ver.tried'); location.replace(location.pathname+'?v='+v+'&t='+Date.now()+location.hash) }; document.body.appendChild(b) }
   setTimeout(check,4000); setInterval(check,120000); })();
